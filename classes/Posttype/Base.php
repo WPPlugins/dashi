@@ -34,6 +34,7 @@ abstract class Base
 	protected $capabilities = array();
 	protected $map_meta_cap = false;
 	protected $hierarchical = false;
+	protected $show_in_rest = false;
 	protected $menu_position = 10;
 	protected $has_archive = true;
 	protected $show_in_nav_menus = true;

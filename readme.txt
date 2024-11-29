@@ -1,7 +1,7 @@
 === dashi ===
 Contributors: jidaikobo
 Donate link: http://www.jidaikobo.com/donate.html
-Tags: custom field, custom, field, meta, meta field
+Tags: custom field, custom post type
 Requires at least: 4.9.7
 Tested up to: 6.4
 Stable tag: 1.0
@@ -42,6 +42,9 @@ please check `Settings' -> `Dashi' to know how to add custom post types.
 1. Use the Settings -> Plugin Name screen to configure the plugin
 
 == Changelog ==
+
+= 3.1.2 =
+fix bug of `show_in_rest`
 
 = 3.1.1 =
 eliminate useless code
