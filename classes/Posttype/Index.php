@@ -237,7 +237,7 @@ GROUP BY '.$wpdb->postmeta.'.`meta_value`';
 				if (isset($field['type']) && $field['type'] == 'taxonomy') continue;
 
 				if ( ! isset($field['add_restriction']) || ! $field['add_restriction']) continue;
-				$value = filter_input(INPUT_GET, $key);
+				$value = filter_input(INPUT_GET, $key) ?? '';
 				if (strlen($value))
 				{
 					$meta_query = $query->get('meta_query');
