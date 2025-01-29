@@ -261,7 +261,8 @@ class Save
 				$is_serialize = false;
 				if (
 					isset($attrs['type']) &&
-					in_array($attrs['type'], array('google_map'))
+					in_array($attrs['type'], array('google_map')) &&
+					is_array($val)
 				)
 				{
 					static::cudPostmeta($post_id, $key.'_lat',   @$val['lat'], false);
