@@ -485,6 +485,8 @@ $("#'.$ul_id.'").find(":input").each(function(){
 	 */
 	public static function forcePublish ()
 	{
+        if (defined('WP_CLI')) return;
+
 		// あまり頻繁に走って欲しくないので、トップページを表示した時か
 		// ダッシュボードを表示した時だけ走るようにする
 		global $pagenow;
