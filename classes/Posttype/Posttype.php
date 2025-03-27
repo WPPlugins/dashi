@@ -602,6 +602,10 @@ require PHP7:
 	 */
 	private static function virtual($posttype)
 	{
+		// 投稿タイプ名に使える文字を制限（a〜z, A〜Z, 0〜9, _）
+		if (!preg_match('/^[A-Za-z0-9_]+$/', $posttype)) {
+			return;
+		}
 		$posttype = ucfirst($posttype);
 		eval("namespace Dashi\\Posttype;class {$posttype} extends \\Dashi\\Core\\Posttype\\Base {public static function __init (){ static::set('is_dashi', false); } }");
 	}
@@ -748,7 +752,8 @@ require PHP7:
 		if ( ! $posttype::get('is_dashi')) return;
 		if (in_array($posttype, static::$defaults)) return;
 
-		if (in_array($posttype, static::$banned))
+		$name = $posttype::get('post_type');
+		if (in_array($name, static::$banned))
 		{
 			throw new \Exception (sprintf(__('%s is cannot use as posttype name', 'dashi'), $name));
 		}
@@ -802,11 +807,6 @@ require PHP7:
 		$args = self::registerCapabilities($posttype, $args);
 
 		register_post_type($posttype::get('post_type'), $args);
-
-		// flush_rules - argument false is "soft flush"
-		// https://wpdocs.osdn.jp/Rewrite_API/flush_rules
-		global $wp_rewrite;
-		$wp_rewrite->flush_rules(false);
 
 		// taxonomies
 		self::registerTaxonomy($posttype);

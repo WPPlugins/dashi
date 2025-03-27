@@ -308,7 +308,7 @@ class Field
 			$html.= '<input style="width:25%;float:right;" class="button upload_file_button" type="button" value="'.__('upload', 'dashi').'" />';
 			if ($value && preg_match('/\.(jpg|jpeg|png|gif)/is', $value))
 			{
-				$html.= '<div class="dashi_uploaded_thumbnail"><a href="'.esc_html($value).'" target="_blank"><img src="'.esc_html($value).'" alt="image" width="80" /></a></div>';
+				$html.= '<div class="dashi_uploaded_thumbnail"><a href="'.esc_url($value).'" target="_blank"><img src="'.esc_html($value).'" alt="image" width="80" /></a></div>';
 			}
 		}
 		else

@@ -229,8 +229,13 @@ $("#'.$ul_id.'").find(":input").each(function(){
 		global $pagenow;
 		$dashi_original_id = Input::post('dashi_copy_original_id');
 
+        if (is_null($dashi_original_id)) return $post_id;
 		if ( defined('DOING_AUTOSAVE') && DOING_AUTOSAVE ) return $post_id;
 		if ( ! $dashi_original_id || $pagenow != 'post.php') return $post_id;
+
+		if (!current_user_can('edit_post', $post_id)) {
+			return $post_id;
+		}
 
 		$copy = get_post($post_id);
 		$original = get_post($dashi_original_id);

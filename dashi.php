@@ -6,7 +6,7 @@ Description: Useful classes for creating a custom post type. When you install it
 Author: Jidaikobo Inc.
 Text Domain: dashi
 Domain Path: /languages/
-Version: 3.1.9
+Version: 3.1.10
 Author URI: http://www.jidaikobo.com/
 thx: https://github.com/trentrichardson/jQuery-Timepicker-Addon/tree/master/src
 License: GPL2
@@ -127,6 +127,14 @@ register_activation_hook(
         } else {
             $update();
         }
+    }
+);
+
+register_activation_hook(
+    DASHI_FILE,
+    function () {
+        flush_rewrite_rules();
+        wp_schedule_event(time(), 'daily', 'dashi_cron_hook');
     }
 );
 
