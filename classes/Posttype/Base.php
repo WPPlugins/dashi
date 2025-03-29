@@ -195,6 +195,9 @@ abstract class Base
 
 		if (property_exists($instance, $name))
 		{
+			if ($name == 'description') {
+				return __($instance->$name, 'dashi');
+			}
 			return $instance->$name;
 		}
 	}

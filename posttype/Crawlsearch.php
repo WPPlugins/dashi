@@ -8,7 +8,7 @@ class Crawlsearch extends \Dashi\Core\Posttype\Base
      */
     public static function __init ()
     {
-        static::set('name', __('Crawlsearch'));
+        static::set('name', 'Crawlsearch');
         static::set('is_searchable', true);
         static::set('is_redirect', true);
         static::set('is_visible', false);
