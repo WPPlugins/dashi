@@ -172,6 +172,7 @@ class Another
         $script = '';
         $script.= '<script type="text/javascript">';
         $script.= 'jQuery (function($){';
+        $str = esc_js(esc_html($str));
 
         // 差し替えの編集画面の場合
         if (isset($post->dashi_original_id))
@@ -180,6 +181,7 @@ class Another
             $str = static::getAnother($post->dashi_original_id) ?
                  sprintf(__('Edit another version of %s', 'dashi'), $original_posttype->label) :
                  sprintf(__('Add another version of %s', 'dashi'), $original_posttype->label);
+            $str = esc_js(esc_html($str));
             $script.= '$("title").text("'.$str.'");';
             $script.= '$("h1.wp-heading-inline").text("'.__($str, 'dashi').'");';
             $script.= '$("a.page-title-action").hide();';
@@ -285,7 +287,9 @@ class Another
     {
         // オリジナルを取得
         if ( ! isset($_GET['dashi_original_id'])) return;
-        $original_id = $_GET['dashi_original_id'];
+        // $original_id = $_GET['dashi_original_id'];
+        $original_id = filter_input(INPUT_GET, 'dashi_original_id', FILTER_VALIDATE_INT);
+        if (!$original_id) return;
 
         // 差し替えの存在確認
         $another = static::getAnother($original_id);
@@ -309,7 +313,10 @@ class Another
 
         // オリジナルを取得
         if ( ! isset($_GET['dashi_original_id'])) return;
-        $original_id = $_GET['dashi_original_id'];
+        // $original_id = $_GET['dashi_original_id'];
+        $original_id = filter_input(INPUT_GET, 'dashi_original_id', FILTER_VALIDATE_INT);
+        if (!$original_id) return;
+
         $original = get_post($original_id);
 
         global $post;
@@ -380,7 +387,7 @@ $("h1.wp-heading-inline").text("'.$str.'");
 	{
 		global $post;
 		$original_id = isset($_GET['dashi_original_id']) ?
-								 $_GET['dashi_original_id'] :
+								 filter_input(INPUT_GET, 'dashi_original_id', FILTER_VALIDATE_INT) :
 								 $post->dashi_original_id;
 		if ( ! $original_id) return;
 		echo '<input type="hidden" name="dashi_original_id" value="'.intval($original_id).'" />';
@@ -425,7 +432,7 @@ $("h1.wp-heading-inline").text("'.$str.'");
 
 		if (is_string($link))
 		{
-			echo sprintf(__('This post is another version of <a href="%s">%s</a>. If you publish, replace post immediately.', 'dashi'), $link, $original->post_title);
+			echo sprintf(__('This post is another version of <a href="%s">%s</a>. If you publish, replace post immediately.', 'dashi'), $link, esc_html($original->post_title));
 		}
 	}
 

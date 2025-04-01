@@ -66,7 +66,10 @@ class Copy
 		$script.= 'jQuery (function($){';
 
 		// コピーのリンク
-			$script.= '$(".wp-heading-inline").after("<a href=\"post-new.php?post_type='.$post->post_type.'&amp;dashi_copy_original_id='.$post->ID.'\" class=\"page-title-action\">'.__('Copy', 'dashi').'</a>");';
+		$post_type = esc_js(esc_attr($post->post_type));
+		$post_id = intval($post->ID);
+		$link_label = esc_js(__('Copy', 'dashi'));
+		$script.= '$(".wp-heading-inline").after("<a href=\"post-new.php?post_type='.$post_type.'&amp;dashi_copy_original_id='.$post_id.'\" class=\"page-title-action\">'.$link_label.'</a>");';
 
 		$script.= '});';
 		$script.= '</script>';

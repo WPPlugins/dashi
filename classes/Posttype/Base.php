@@ -150,37 +150,60 @@ abstract class Base
 		}
 	}
 
-	/**
-	 * rebuildCustomFields
-	 *
-	 * @param   string $class
-	 * @param   string $post_name
-	 * @param   string $post_type
-	 * @return  void
-	 */
-	public static function rebuildCustomFields($class, $post_name, $post_type)
-	{
-		foreach (glob(get_stylesheet_directory()."/slug_custom_fields/*.php") as $filename)
-		{
-			$slug_class = str_replace('.php', '', basename($filename));
-			if (
-				P::class2posttype($class) == $post_type &&
-				$slug_class == $post_name
-			)
-			{
-				include_once($filename);
-				$slug_class_name = '\\Dashi\\Slug\\'.ucfirst($slug_class);
-				if ( ! class_exists($slug_class_name)) continue;
-				$slug_custom_fields = $slug_class_name::__init();
+    /**
+     * rebuildCustomFields
+     *
+     * @param   string $class
+     * @param   string $post_name
+     * @param   string $post_type
+     * @return  void
+     */
+    public static function rebuildCustomFields($class, $post_name, $post_type)
+    {
+        $dir = get_stylesheet_directory() . "/slug_custom_fields/";
+        $files = glob($dir . "*.php");
 
-				$custom_fields = $class::get('custom_fields');
-				$class::set('custom_fields', array_merge($custom_fields, $slug_custom_fields));
+        foreach ($files as $filename)
+        {
+            $basename = basename($filename, '.php');
 
-				// overhead...
-				C::setExpectedKeys();
-			}
-		}
-	}
+            // セキュリティ: ファイル名のバリデーション（英数字とアンダースコアのみ許可）
+            if (!preg_match('/^[a-zA-Z0-9_]+$/', $basename)) {
+                continue;
+            }
+
+            // post_nameが一致していなければスキップ
+            if ($basename !== $post_name) {
+                continue;
+            }
+
+            // post_typeの一致チェック
+            if (P::class2posttype($class) !== $post_type) {
+                continue;
+            }
+
+            // ファイルが読み込み可能か確認
+            if (!is_readable($filename)) {
+                continue;
+            }
+
+            include_once($filename);
+
+            $slug_class_name = '\\Dashi\\Slug\\' . ucfirst($basename);
+            if (!class_exists($slug_class_name)) {
+                continue;
+            }
+
+            $slug_custom_fields = $slug_class_name::__init();
+
+            $custom_fields = $class::get('custom_fields');
+            $class::set('custom_fields', array_merge($custom_fields, $slug_custom_fields));
+
+            C::setExpectedKeys();
+
+            break;
+        }
+    }
 
 	/**
 	 * getter

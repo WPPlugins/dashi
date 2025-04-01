@@ -27,6 +27,7 @@ class CustomFieldsCategories
         {
             $description = isset($custom_field['description']) ? $custom_field['description'] : '';
             $attrs = isset($custom_field['attrs']) ? $custom_field['attrs'] : array();
+            $options = isset($custom_field['options']) ? $custom_field['options'] : array();
             $label = isset($custom_field['label']) ? $custom_field['label'] : $key;
             $id = 'upload_field_'.$key;
             $attrs['id'] = $id;
@@ -48,9 +49,44 @@ class CustomFieldsCategories
                         true
                     );
                     break;
+                case 'radio':
+                    $html.= Field::field_radio(
+                        $key,
+                        $value,
+                        $options,
+                        $description,
+                        $attrs,
+                        '', //template
+                        true
+                    );
+                    break;
+                case 'checkbox':
+                    $html.= Field::field_checkbox(
+                        $key,
+                        maybe_unserialize($value),
+                        $options,
+                        $description,
+                        $attrs,
+                        '', //template
+                        true
+                    );
+                    break;
+                case 'text':
+                    $html.= Field::field_text(
+                        $key,
+                        $value,
+                        $description,
+                        $attrs,
+                        '', //template
+                        true
+                    );
+                    break;
+                default:
+                    $html.= 'not supported';
             }
             $html.= '</td></tr>';
         }
+        wp_nonce_field(basename(__FILE__), 'term_order_nonce');
         echo $html;
     }
 
@@ -62,29 +98,44 @@ class CustomFieldsCategories
      */
     public static function saveHook($term_id)
     {
-        global $taxonomy;
-
-        if (!isset($_POST['_wpnonce']) || !wp_verify_nonce($_POST['_wpnonce'], 'save_taxonomy_custom_fields')) {
+        if (
+            !isset($_POST['term_order_nonce']) ||
+            !wp_verify_nonce($_POST['term_order_nonce'], basename(__FILE__))
+        ) {
             return;
         }
+
+        global $taxonomy;
 
         $taxonomies = P::taxonomies();
         if ( ! isset($taxonomies[$taxonomy])) return;
 
         $posttype = P::posttype2class($taxonomies[$taxonomy]);
         $custom_fields_taxonomies = $posttype::get('custom_fields_taxonomies');
-        $cat_key = 'cat_'.$term_id;
-        $cat_meta = get_option($cat_key);
 
-        // 空値が来たら削除
-        foreach ($cat_meta as $k => $v)
-        {
-            $val = Input::post($k);
-            $val = trim($val);
-            if (empty($val))
-            {
-                delete_option($cat_key);
+        $cat_key = 'cat_'.$term_id;
+        $old_values = get_option($cat_key);
+
+        $new_values = [];
+        foreach ($custom_fields_taxonomies as $custom_fields) {
+            foreach ($custom_fields as $key => $val) {
+                $new_value = Input::post($key);
+                $new_value = Input::post($key);
+                if (is_array($new_value)) {
+                    $new_value = array_map('sanitize_text_field', $new_value);
+                } else {
+                    $new_value = sanitize_text_field($new_value);
+                }
+                $new_value = maybe_serialize($new_value);
+                $old_value = isset($old_values[$key]) ? $old_values[$key] : '';
+                if (trim($new_value) === '') {
+                    $new_values[$key] = '';
+                } else {
+                    $new_values[$key] = $new_value;
+                }
             }
         }
+
+        update_option($cat_key, $new_values);
     }
 }

@@ -71,6 +71,12 @@ class Csv
 	 */
 	private static function export($posttype)
 	{
+		// 安全な posttype だけ許可
+		$allowed_posttypes = array_map(['\Dashi\P', 'class2posttype'], \Dashi\P::instances());
+		if (!in_array($posttype, $allowed_posttypes, true)) {
+			wp_die(__('Invalid post type', 'dashi'), 403);
+		}
+
 		$class = \Dashi\P::posttype2class($posttype);
 		$excel_compati = filter_input(INPUT_POST, 'excel_compati');
 
