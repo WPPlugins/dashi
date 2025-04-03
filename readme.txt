@@ -2,9 +2,8 @@
 Contributors: jidaikobo
 Donate link: http://www.jidaikobo.com/donate.html
 Tags: custom field, custom post type
-Requires at least: 4.9.7
-Tested up to: 6.7.1
-Stable tag: 3.2.3
+Tested up to: 6.7.2
+Stable tag: 3.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires PHP: 5.4
@@ -42,6 +41,9 @@ please check `Settings' -> `Dashi' to know how to add custom post types.
 1. Use the Settings -> Plugin Name screen to configure the plugin
 
 == Changelog ==
+
+= 3.2.4 =
+Enhance Google Map usability
 
 = 3.2.3 =
 add more custom fields to taxonomy
