@@ -493,6 +493,22 @@ class CustomFields
 						$is_use_wp_uploader
 					);
 					break;
+
+				case 'file_media':
+					$attrs['id'] = 'upload_field_'.$attrs['id'];
+					$is_image = isset($value['args']['is_image']) ?
+						intval($value['args']['is_image']) :
+						true;
+
+					$html = Field::field_file_media(
+						$key,
+						$val,
+						$description,
+						$attrs,
+						$template,
+						$is_image
+					);
+					break;
 			}
 
 			// 文字数カウント表示域
