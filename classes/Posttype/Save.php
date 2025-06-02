@@ -282,7 +282,8 @@ class Save
 
 				// label
 				$label = isset($attrs['label']) ? $attrs['label'] : $orig_key;
-				$label = $is_dupped ? $attrs['label_origi'] : $label;
+				$label_origi = isset($attrs['label_origi']) ? $attrs['label_origi'] : '';
+				$label = $is_dupped ? $label_origi : $label;
 
 				// uploadの場合はルート相対パスを使う
 				if (

@@ -2,8 +2,8 @@
 Contributors: jidaikobo
 Donate link: http://www.jidaikobo.com/donate.html
 Tags: custom field, custom post type
-Tested up to: 6.7.2
-Stable tag: 3.2.5
+Tested up to: 6.8.1
+Stable tag: 3.2.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires PHP: 5.4
@@ -41,6 +41,9 @@ please check `Settings' -> `Dashi' to know how to add custom post types.
 1. Use the Settings -> Plugin Name screen to configure the plugin
 
 == Changelog ==
+
+= 3.2.6 =
+fix array key
 
 = 3.2.5 =
 add file_media type to custom_fields
