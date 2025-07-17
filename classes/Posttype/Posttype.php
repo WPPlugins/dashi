@@ -788,16 +788,17 @@ class Posttype
 		}
 
         $name = __($posttype::get('name'), 'dashi');
+		$singular_name = $posttype::get('singular_name') ?: $name;
 
 		$labels = array(
 			'name'              => $name,
-			'singular_name'     => $posttype::get('singular_name') ?: $name,
+			'singular_name'     => $singular_name,
 			'menu_name'         => $posttype::get('menu_name') ?: $name,
-			'add_new'           => sprintf(__('add %s', 'dashi'), $name),
-			'add_new_item'      => sprintf(__('add %s', 'dashi'), $name),
-			'edit_item'         => sprintf(__('edit %s', 'dashi'), $name),
-			'new_item'          => sprintf(__('new %s', 'dashi'), $name),
-			'view_item'         => sprintf(__('view %s', 'dashi'), $name),
+			'add_new'           => sprintf(__('add %s', 'dashi'), $singular_name),
+			'add_new_item'      => sprintf(__('add %s', 'dashi'), $singular_name),
+			'edit_item'         => sprintf(__('edit %s', 'dashi'), $singular_name),
+			'new_item'          => sprintf(__('new %s', 'dashi'), $singular_name),
+			'view_item'         => sprintf(__('view %s', 'dashi'), $singular_name),
 			'parent_item_colon' => '',
 		);
 

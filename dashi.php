@@ -6,12 +6,12 @@ Description: Useful classes for creating a custom post type. When you install it
 Author: Jidaikobo Inc.
 Text Domain: dashi
 Domain Path: /languages/
-Version: 3.2.6
+Version: 3.2.7
 Author URI: http://www.jidaikobo.com/
 thx: https://github.com/trentrichardson/jQuery-Timepicker-Addon/tree/master/src
 License: GPL2
 
-Copyright 2025 jidaikobo (email : support@jidaikobo.com)
+Copyright 2025 jidaikobo (email: support@jidaikobo.com)
 
 This program is free software; you can redistribute it and/or modify
 it under the terms of the GNU General Public License, version 2, as
