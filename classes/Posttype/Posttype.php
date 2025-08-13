@@ -58,6 +58,15 @@ class Posttype
 			10,
 			2
 		);
+		foreach (static::instances() as $posttypeInstance) {
+			$posttypeName = static::class2posttype($posttypeInstance);
+			add_action(
+				'manage_' . $posttypeName . '_posts_custom_column',
+				array('\\Dashi\\Core\\Posttype\\Index', 'addCustomColumn'),
+				10,
+				2
+			);
+		}
 
 		// 絞り込みを追加
 		add_action(

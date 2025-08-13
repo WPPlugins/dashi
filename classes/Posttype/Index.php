@@ -182,6 +182,7 @@ class Index
 	{
 		global $wpdb;
 		$options = array();
+
 		if (isset($field['options']))
 		{
 			$options = $field['options'];
@@ -206,7 +207,7 @@ GROUP BY '.$wpdb->postmeta.'.`meta_value`';
 		$html .= '<option value="">'.sprintf(__("All of %s", 'dashi'), isset($field['label']) ? $field['label'] : $key).'</option>';
 		foreach ($options as $value => $text)
 		{
-			if (empty($value)) continue;
+			if ($value === '') continue;
 			$selected_html = selected($selected, $value, false);
 			$html .= '<option value="'.esc_attr($value).'"'.$selected_html.'>'.esc_html($text).'</option>';
 		}
