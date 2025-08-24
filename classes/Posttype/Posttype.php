@@ -52,12 +52,15 @@ class Posttype
 			'manage_posts_columns',
 			array('\\Dashi\\Core\\Posttype\\Index', 'addColumn')
 		);
+/*
+		// おそらく不要 20250824 shibata@jidaikobo.com
 		add_action(
 			'manage_posts_custom_column',
 			array('\\Dashi\\Core\\Posttype\\Index', 'addCustomColumn'),
 			10,
 			2
 		);
+*/
 		foreach (static::instances() as $posttypeInstance) {
 			$posttypeName = static::class2posttype($posttypeInstance);
 			add_action(
