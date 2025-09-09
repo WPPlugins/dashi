@@ -31,7 +31,7 @@ if ( ! in_array($post_type, array('post', 'page')))
         {
             if ( ! $class::get('is_redirect') && substr($post_type, 0, 1) != '_')
             {
-                $additional_information = ' (<a href="'.get_post_type_archive_link($post_type).'">'.$post_type_obj->label.'</a>)';
+                $additional_information = ' <span class="link2archive">(<a href="'.get_post_type_archive_link($post_type).'">'.$post_type_obj->label.'</a>)</span>';
             }
         }
     }
