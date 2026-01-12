@@ -2,11 +2,11 @@
 Contributors: jidaikobo
 Donate link: http://www.jidaikobo.com/donate.html
 Tags: custom field, custom post type
-Tested up to: 6.8.2
-Stable tag: 3.3.0
+Tested up to: 6.9.0
+Stable tag: 3.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Requires PHP: 5.4
+Requires PHP: 7.0
 
 Useful classes for creating a custom post type. Creates Page Parts custom post type. Designed for theme developers.
 
@@ -41,6 +41,11 @@ please check `Settings' -> `Dashi' to know how to add custom post types.
 1. Use the Settings -> Plugin Name screen to configure the plugin
 
 == Changelog ==
+
+= 3.3.1 =
+fix: resolve custom field options lazily to avoid undefined array key warnings
+fix: stabilize handling of options in select / radio / checkbox fields
+note: minimum required PHP version is now 7.0
 
 = 3.3.0 =
 add tiny class to seach template

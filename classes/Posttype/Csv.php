@@ -113,12 +113,16 @@ class Csv
 			foreach ($class::getFlatCustomFields() as $k => $v)
 			{
 				$value = $post->$k ?: '' ;
+
+				// ★ options の解決（Closure / array / null）
+				$options = \Dashi\Core\Util::resolveOptions($v['options'] ?? null);
+
 				if (
 					in_array($v['type'], array('select', 'radio', 'checkbox')) &&
-					isset($v['options'][$value])
+					isset($options[$value])
 				)
 				{
-					$value = $v['options'][$value];
+					$value = $options[$value];
 				}
 				if ($excel_compati)
 				{

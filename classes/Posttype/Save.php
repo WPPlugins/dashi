@@ -524,6 +524,11 @@ class Save
 		// closure
 		$genStr = function ($post_id, $field_name, $fields, $strs)
 		{
+			// ★ options を解決
+			if (isset($fields['options'])) {
+				$fields['options'] = \Dashi\Core\Util::resolveOptions($fields['options']);
+			}
+
 			// stored value
 			$val = get_post_meta($post_id, $field_name);
 

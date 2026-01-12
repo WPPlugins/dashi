@@ -357,28 +357,37 @@ abstract class Base
 	public static function getPostMetaOptions($key)
 	{
 		$custom_fields = static::get('custom_fields');
+		$opts = null;
 
-		$opts = false;
-		if (isset($custom_fields[$key]))
-		{
-			$opts = isset($custom_fields[$key]['options']) ? $custom_fields[$key]['options'] : false;
+		if (isset($custom_fields[$key]['options'])) {
+			$opts = Util::resolveOptions($custom_fields[$key]['options']);
 		}
+
+		// $opts = false;
+		// if (isset($custom_fields[$key]))
+		// {
+		// 	$opts = isset($custom_fields[$key]['options']) ? $custom_fields[$key]['options'] : false;
+		// }
 
 		// optsが見つかってないので、fieldsを疑う
 		if ( ! $opts)
 		{
 			foreach ($custom_fields as $field => $v)
 			{
-				if ( ! isset($v['fields'][$key])) continue;
+				if (!isset($v['fields'][$key]['options'])) continue;
+				$opts = Util::resolveOptions($v['fields'][$key]['options']);
+				break;
 
-				$opts = isset($custom_fields['fields'][$key]['options']) ?
-					$custom_fields['fields'][$key]['options'] :
-					false;
+				// if ( ! isset($v['fields'][$key])) continue;
+
+				// $opts = isset($custom_fields['fields'][$key]['options']) ?
+				// 	$custom_fields['fields'][$key]['options'] :
+				// 	false;
 			}
 		}
 
 		// ここまで見つかっていないということは、妥当でない値を尋ねているか、設定値が妥当でないので、例外をスローする
-		if ( ! $opts)
+		if (!is_array($opts))
 		{
 			throw new \Exception (sprintf(__('%s is incorrect argument or setting of custom_fields of %s is wrong.', 'dashi'), $key, get_called_class()));
 		}

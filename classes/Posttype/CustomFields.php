@@ -363,6 +363,10 @@ class CustomFields
 		// form items
 		if (isset($value['args']['type']))
 		{
+			// ★ options の正規化
+			$options = $value['args']['options'] ?? null;
+			$options = Util::resolveOptions($options);
+
 			$html = '';
 			switch ($value['args']['type'])
 			{
@@ -451,7 +455,7 @@ class CustomFields
 					$html = Field::field_select(
 						$key,
 						$val,
-						$value['args']['options'],
+						$options,
 						$description,
 						$attrs,
 						$template
@@ -462,7 +466,7 @@ class CustomFields
 					$html = Field::field_radio(
 						$key,
 						$val,
-						$value['args']['options'],
+						$options,
 						$description,
 						$attrs,
 						$template
@@ -474,7 +478,7 @@ class CustomFields
 					$html = Field::field_checkbox(
 						$key,
 						$val,
-						$value['args']['options'],
+						$options,
 						$description,
 						$attrs,
 						$template

@@ -720,6 +720,10 @@ class PublicForm
 		{
 			if (isset($v['private_form_only']) && $v['private_form_only'] == true) continue;
 
+			if (isset($v['options'])) {
+				$v['options'] = \Dashi\Core\Util::resolveOptions($v['options']);
+			}
+
 			$html.= '<dt>'.esc_html($v['label']).'</dt>';
 			$html.= '<dd>';
 			if (isset($vals->$k))
@@ -1058,6 +1062,11 @@ class PublicForm
 			if ( ! isset($fields[$k])) continue;
 			if ($is_admin && isset($fields[$k]['public_form_allow_send_by_mail']) && $fields[$k]['public_form_allow_send_by_mail'] === false) continue;
 
+			$field = $fields[$k];
+			if (isset($field['options'])) {
+				$field['options'] = \Dashi\Core\Util::resolveOptions($field['options']);
+			}
+
 			// taxonomies
 			$terms = array();
 			if (isset($taxonomies[$k]))
@@ -1100,9 +1109,9 @@ class PublicForm
 					$tmps = array();
 					foreach ($v as $vv)
 					{
-						if (isset($fields[$k]['options']) && isset($fields[$k]['options'][$vv]))
+						if (isset($field['options']) && isset($field['options'][$vv]))
 						{
-							$tmps[] = esc_html($fields[$k]['options'][$vv]).'('.esc_html($vv).')';
+							$tmps[] = esc_html($field['options'][$vv]).'('.esc_html($vv).')';
 						}
 						elseif (isset($terms[$vv]))
 						{
@@ -1122,9 +1131,9 @@ class PublicForm
 			// ordinary values
 			else
 			{
-				if (isset($fields[$k]['options']) && isset($fields[$k]['options'][$v]))
+				if (isset($field['options']) && isset($field['options'][$v]))
 				{
-					$body.= esc_html($fields[$k]['options'][$v]).'('.esc_html($v).")\n\n";
+					$body.= esc_html($field['options'][$v]).'('.esc_html($v).")\n\n";
 				}
 				elseif (isset($terms[$v]))
 				{
