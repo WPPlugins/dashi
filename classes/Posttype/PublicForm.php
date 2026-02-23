@@ -33,6 +33,16 @@ class PublicForm
 		);
 
 		static::createUploadDir();
+
+		add_action(
+			'dashi_public_form_gc_hook',
+			array('\\Dashi\\Core\\Posttype\\PublicForm', 'runGarbageCollection')
+		);
+
+		if ( ! wp_next_scheduled('dashi_public_form_gc_hook'))
+		{
+			wp_schedule_event(time(), 'hourly', 'dashi_public_form_gc_hook');
+		}
 	}
 
 	/**
@@ -47,41 +57,50 @@ class PublicForm
 			$posttypes[] = P::class2posttype($class);
 		}
 
+		$files = array();
+
 		foreach ($posttypes as $post_type)
 		{
-
 			$class = P::posttype2class($post_type);
-			$fields = $class::getFlatCustomFields();
+			if ( ! $class || ! class_exists($class))
+			{
+				continue;
+			}
 
+			$fields = $class::getFlatCustomFields();
 			$pendings = get_posts(array(
-				'post_type'   => $posttypes,
-				'post_status' => 'pending',
+				'post_type'      => $posttypes,
+				'post_status'    => 'pending',
 				'posts_per_page' => -1,
 			));
-
-			$files = array();
 
 			foreach ($pendings as $pending)
 			{
 				foreach ($fields as $field => $attr)
 				{
-					if ($attr['type'] == 'file')
+					if ( ! isset($attr['type']) || $attr['type'] != 'file')
 					{
-						$name = str_replace(static::uploadUrl(), '', $pending->{$field});
+						continue;
+					}
 
-						if ($name && file_exists(DASHI_TMP_UPLOAD_DIR.$name))
-						{
-							$files[] = DASHI_TMP_UPLOAD_DIR.$name;
-						}
+					$name = static::extractUploadedFilename($pending->{$field});
+					if ($name && file_exists(DASHI_TMP_UPLOAD_DIR.$name))
+					{
+						$files[] = DASHI_TMP_UPLOAD_DIR.$name;
 					}
 				}
 			}
 
-			// 安全性の確認
 			if ( ! file_exists(DASHI_TMP_UPLOAD_DIR.'.htaccess'))
 			{
 				file_put_contents(DASHI_TMP_UPLOAD_DIR.'.htaccess', 'deny from all');
 			}
+		}
+
+		$ttl = intval(apply_filters('dashi_public_form_tmp_file_ttl', DAY_IN_SECONDS));
+		if ($ttl < 60)
+		{
+			$ttl = DAY_IN_SECONDS;
 		}
 
 		$files = array_unique($files);
@@ -89,12 +108,16 @@ class PublicForm
 		{
 			if (in_array($filename, $files)) continue;
 
-			// 投稿したてのものを消さないように時間もみる
-			if (filectime($filename) <= time() - 100)//86400)
+			if (filectime($filename) <= time() - $ttl)
 			{
 				unlink($filename);
 			}
 		}
+	}
+
+	public static function runGarbageCollection()
+	{
+		static::garbageCollection();
 	}
 
 	/**
@@ -109,41 +132,54 @@ class PublicForm
 		if ( ! $form) return 'error: specify valid form';
 		if (is_admin()) return;
 		$class = \Dashi\Core\Posttype\Posttype::posttype2class($form);
+		if ( ! $class || ! class_exists($class))
+		{
+			return 'error: invalid form "' . esc_html($form) . '"';
+		}
 
 		// post_id
 		global $post;
 
-		// req_method
-		$req_method = filter_input(INPUT_SERVER, "REQUEST_METHOD");
-		$req_method = $req_method ? $req_method : filter_input(INPUT_ENV, "REQUEST_METHOD");
+			// req_method
+			$req_method = filter_input(INPUT_SERVER, "REQUEST_METHOD");
+			$req_method = $req_method ? $req_method : filter_input(INPUT_ENV, "REQUEST_METHOD");
 
-		// nonce check
-		if ($req_method == 'POST')
-		{
-			$valid_post = false;
-			$wpnonce = filter_input(INPUT_POST, "_wpnonce");
-			if ($wpnonce)
+			// nonce check (public form submit only)
+			$is_public_form_submit = (
+				filter_input(INPUT_POST, "dashi_public_form_do_final") ||
+				filter_input(INPUT_POST, "dashi_public_form_send")
+			);
+			if ($req_method == 'POST' && $is_public_form_submit)
 			{
-				if (filter_input(INPUT_POST, "dashi_public_form_do_final"))
+				$valid_post = false;
+				$wpnonce = filter_input(INPUT_POST, "_wpnonce");
+				if ($wpnonce)
 				{
-					$valid_post = wp_verify_nonce($wpnonce, 'dashi_public_form_do_final');
+					if (filter_input(INPUT_POST, "dashi_public_form_do_final"))
+					{
+						$valid_post = wp_verify_nonce($wpnonce, 'dashi_public_form_do_final');
+					}
+					if (filter_input(INPUT_POST, "dashi_public_form_send"))
+					{
+						$valid_post = wp_verify_nonce($wpnonce, 'dashi_public_form');
+					}
 				}
-				if (filter_input(INPUT_POST, "dashi_public_form_send"))
+
+				if ( ! $valid_post)
 				{
-					$valid_post = wp_verify_nonce($wpnonce, 'dashi_public_form');
+					// タイミング的にリダイレクトできないのでexit()のみ
+					// wp_safe_redirect(home_url());
+					exit();
 				}
 			}
-
-			if ( ! $valid_post)
+			elseif ($req_method == 'GET')
 			{
-				// タイミング的にリダイレクトできないのでexit()のみ
-				// wp_safe_redirect(home_url());
-				exit();
+				// Initial page load should not revive stale upload/session values.
+				Session::remove('dashi_public_form', $form);
 			}
-		}
 
-		// set value
-		$vals = self::setValue($class, $form, $req_method);
+			// set value
+			$vals = self::setValue($class, $form, $req_method);
 
 		// posted value
 		$errors = array();
@@ -294,17 +330,17 @@ class PublicForm
 
 		// EXIFを送信する場合ここで確保
 		$retVal['exif'] = array();
-		if ($class::get('is_send_exif'))
-		{
-			if (function_exists('exif_read_data'))
+			if ($class::get('is_send_exif'))
 			{
-				$retVal['exif'] = $class::get('is_send_exif') ?
-												@exif_read_data($file["tmp_name"], 0, true) : '';
-			}
-			else
-			{
-				if (is_user_logged_in()) die('function exif_read_data is not exist.');
-			}
+				if (function_exists('exif_read_data'))
+				{
+					$retVal['exif'] = $class::get('is_send_exif') ?
+													@exif_read_data($file["tmp_name"], 0, true) : '';
+				}
+				else
+				{
+					$retVal['exif'] = array();
+				}
 
 			// ajax でも処理するので json 形式に
 			if (is_array($retVal['exif']))
@@ -314,24 +350,29 @@ class PublicForm
 		}
 
 		// EXIFを削除
-		if ($class::get('public_form_remove_exif'))
-		{
-			if (class_exists('Imagick'))
+			if ($class::get('public_form_remove_exif'))
 			{
-				$imagick = new \Imagick($file["tmp_name"]);
-				$imagick->stripimage();
-				$imagick->writeimage($file["tmp_name"]);
+				if (class_exists('Imagick'))
+				{
+					$imagick = new \Imagick($file["tmp_name"]);
+					$imagick->stripimage();
+					$imagick->writeimage($file["tmp_name"]);
+				}
+				else
+				{
+					// Skip EXIF stripping when Imagick is unavailable.
+				}
 			}
-			else
-			{
-				if (is_user_logged_in()) die('class Imagick is not exist.');
-			}
-		}
 
 		// uploadする
 		if (@move_uploaded_file($file['tmp_name'], $upload_path))
 		{
 			chmod($upload_path, 0644);
+		}
+		else
+		{
+			$retVal['errors'][] = __('Failed to store uploaded file.', 'dashi');
+			return $retVal;
 		}
 		return $retVal;
 	}
@@ -355,6 +396,79 @@ class PublicForm
 	public static function uploadUrl()
 	{
 		return plugins_url().'/dashi/file.php?path=';
+	}
+
+	private static function signedUploadUrl($filename, $ttl = null)
+	{
+		$filename = sanitize_file_name(wp_basename((string) $filename));
+		if ($filename === '')
+		{
+			return '';
+		}
+
+		if ($ttl === null)
+		{
+			$ttl = intval(apply_filters('dashi_public_upload_url_ttl', 1800));
+		}
+		if ($ttl < 60)
+		{
+			$ttl = 1800;
+		}
+
+		$exp = time() + $ttl;
+		$sig = hash_hmac('sha256', $filename.'|'.$exp, wp_salt('auth'));
+
+		return plugins_url().'/dashi/file.php?path='.rawurlencode($filename).'&exp='.$exp.'&sig='.rawurlencode($sig);
+	}
+
+	private static function extractUploadedFilename($value)
+	{
+		if (!is_string($value) || $value === '')
+		{
+			return '';
+		}
+
+		$query = wp_parse_url($value, PHP_URL_QUERY);
+		if ($query)
+		{
+			$params = array();
+			parse_str($query, $params);
+			if (!empty($params['path']))
+			{
+				return sanitize_file_name(wp_basename(rawurldecode((string) $params['path'])));
+			}
+		}
+
+		if (strpos($value, static::uploadUrl()) === 0)
+		{
+			return sanitize_file_name(wp_basename(substr($value, strlen(static::uploadUrl()))));
+		}
+
+		return sanitize_file_name(wp_basename($value));
+	}
+
+	private static function buildSessionSignedUrls($form)
+	{
+		$all = Session::show('dashi_public_form');
+		if (!is_array($all) || !isset($all[$form]) || !is_array($all[$form]))
+		{
+			return array();
+		}
+
+		$urls = array();
+		foreach ($all[$form] as $field => $item)
+		{
+			if (is_array($item) && !empty($item['name']))
+			{
+				$url = static::signedUploadUrl($item['name']);
+				if ($url)
+				{
+					$urls[$field] = $url;
+				}
+			}
+		}
+
+		return $urls;
 	}
 
 	/**
@@ -538,7 +652,13 @@ class PublicForm
 			$html.= '</section>';
 		}
 
-		$require_str = '&nbsp;<span class="required">'.__('Required', 'dashi').'</span>';
+			$require_str = '&nbsp;<span class="required">'.__('Required', 'dashi').'</span>';
+			$allowed_label_tags = array(
+				'span' => array('class' => true),
+				'strong' => array(),
+				'em' => array(),
+				'br' => array(),
+			);
 
 		// fetch forms from ob
 		$is_file_exist = false;
@@ -559,11 +679,12 @@ class PublicForm
 			}
 
 			// label
-			$label = $attrs['title'].$required;
-			if (isset($attrs['type']) && ! in_array($attrs['type'], array('checkbox', 'radio')))
-			{
-				$label = '<label for="dashi_'.$field.'">'.esc_html($label).'</label>';
-			}
+				$safe_title = wp_kses((string) $attrs['title'], $allowed_label_tags);
+				$label = $safe_title.$required;
+				if (isset($attrs['type']) && ! in_array($attrs['type'], array('checkbox', 'radio')))
+				{
+					$label = '<label for="dashi_'.$field.'">'.$label.'</label>';
+				}
 
 			// 複数フィールドの場合の taxonomy 設定
 			if (isset($attrs['args']['fields']) && is_array($attrs['args']['fields']))
@@ -668,37 +789,53 @@ class PublicForm
 
 			wp_enqueue_script('dashi_js_pubic_uploader',
 				plugins_url('assets/js/public_uploader.js', DASHI_FILE));
-			wp_localize_script('dashi_js_pubic_uploader', 'DashiUpload', array(
-				'home_url'     => home_url(),
-				'ajax_url'     => admin_url('admin-ajax.php'),
-				'upload_url'   => static::uploadUrl(),
-				'action'       => 'public_uploader_ajax',
-				'form'         => $form,
-				'session'      => Session::show('dashi_public_form'),
-			));
-		}
+				wp_localize_script('dashi_js_pubic_uploader', 'DashiUpload', array(
+					'home_url'     => home_url(),
+					'ajax_url'     => admin_url('admin-ajax.php'),
+					'upload_url'   => static::uploadUrl(),
+					'session_urls' => static::buildSessionSignedUrls($form),
+					'action'       => 'public_uploader_ajax',
+					'upload_nonce' => wp_create_nonce('dashi_public_uploader'),
+					'max_upload_size' => wp_max_upload_size(),
+					'form'         => $form,
+					'session'      => Session::show('dashi_public_form') ?: array(),
+				));
+			}
 
 		return $beg.$html.$end;
 	}
 
 	public static function uploader_ajax_handler()
 	{
-		$file = $_FILES['file_data'];
+		static::enforceUploadRateLimit();
 
-		$class = \Dashi\P::posttype2class($_POST['form']);
+		$nonce_ok = check_ajax_referer('dashi_public_uploader', '_wpnonce', false);
+		if (!$nonce_ok)
+		{
+			wp_send_json_error(array('message' => 'invalid nonce'), 403);
+		}
+
+		$file = $_FILES['file_data'];
+		$form = isset($_POST['form']) ? sanitize_key($_POST['form']) : '';
+
+		$class = \Dashi\P::posttype2class($form);
 
 		if (!$file || !$class)
 		{
-			wp_die();
+			wp_send_json_error(array('message' => 'invalid request'), 400);
 		}
 
 		$result = static::handleUpload($class, $file);
+		if (isset($result['errors']) && is_array($result['errors']) && !empty($result['errors']))
+		{
+			wp_send_json_error($result, 400);
+		}
 		if ($result)
 		{
 			$wp_filetype = wp_check_filetype_and_ext(DASHI_TMP_UPLOAD_DIR.$result['name'],DASHI_TMP_UPLOAD_DIR.$result['name']);
 			$result['ext']  = empty( $wp_filetype['ext'] ) ? '' : $wp_filetype['ext'];
 			$result['type'] = empty( $wp_filetype['type'] ) ? '' : $wp_filetype['type'];
-			$result['path'] = static::uploadUrl().$result['name'];
+			$result['path'] = static::signedUploadUrl($result['name']);
 			wp_send_json_success($result);
 		}
 	}
@@ -736,10 +873,22 @@ class PublicForm
 						$html.= esc_html($vals->{$k}['place']).'<br />';
 						$html.= '<iframe title="Google Map" style="width:100%;min-height:200px;" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://maps.google.co.jp/maps/place?q='.esc_html($vals->{$k}['lat']).','.esc_html($vals->{$k}['lng']).'&output=embed&t=m&z='.intval($vals->{$k}['zoom']).'"></iframe>';
 					}
-					// 画像の場合
+					// ファイルの場合（画像のみプレビュー、それ以外はリンク）
 					elseif (isset($vals->{$k}['dashi_uploaded_file']))
 					{
-						$html.= '<img width="200" src="'.static::uploadUrl().urlencode(esc_html($vals->{$k}['name'])).'" alt="uploaded file" />';
+						$file_name = isset($vals->{$k}['name']) ? (string) $vals->{$k}['name'] : '';
+						$signed_url = static::signedUploadUrl($file_name);
+						$wp_filetype = wp_check_filetype($file_name);
+						$is_image = !empty($wp_filetype['type']) && strpos($wp_filetype['type'], 'image/') === 0;
+
+						if ($is_image)
+						{
+							$html.= '<img width="200" src="' . esc_url($signed_url) . '" alt="uploaded file" />';
+						}
+						else
+						{
+							$html.= '<a href="' . esc_url($signed_url) . '" target="_blank" rel="noopener noreferrer">' . esc_html($file_name) . '</a>';
+						}
 					}
 					// その他の配列
 					else
@@ -977,6 +1126,57 @@ class PublicForm
 	}
 
 	/**
+	 * Simple IP-based rate limiting for public uploader.
+	 *
+	 * @return void
+	 */
+	private static function enforceUploadRateLimit()
+	{
+		$limit = 10;
+		$window_seconds = 60;
+
+		$ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
+		$key = 'dashi_upl_rate_' . md5($ip);
+		$now = time();
+
+		$state = get_transient($key);
+		if (!is_array($state) || !isset($state['count']) || !isset($state['start']))
+		{
+			$state = array(
+				'count' => 0,
+				'start' => $now,
+			);
+		}
+
+		// Reset the bucket when the window has passed.
+		if (($now - intval($state['start'])) >= $window_seconds)
+		{
+			$state = array(
+				'count' => 0,
+				'start' => $now,
+			);
+		}
+
+		$state['count'] = intval($state['count']) + 1;
+		set_transient($key, $state, $window_seconds);
+
+		if ($state['count'] > $limit)
+		{
+			$retry_after = max(1, $window_seconds - ($now - intval($state['start'])));
+			wp_send_json_error(
+				array(
+					'message' => sprintf(
+						__('Too many upload requests. Please wait %d seconds and try again.', 'dashi'),
+						$retry_after
+					),
+					'retry_after' => $retry_after,
+				),
+				429
+			);
+		}
+	}
+
+	/**
 	 * sendmail
 	 *
 	 * @param string $class
@@ -1095,9 +1295,10 @@ class PublicForm
 				{
 					if ($is_admin)
 					{
-						$csv[] = esc_html(static::uploadUrl().$v['name']);
+						$signed_upload_url = static::signedUploadUrl($v['name']);
+						$csv[] = esc_html($signed_upload_url);
 						$csv[] = isset($v['exif']) ? $v['exif'] : '' ;
-						$body.= esc_html(static::uploadUrl().$v['name'])."\n\n";
+						$body.= esc_html($signed_upload_url)."\n\n";
 					}
 					else
 					{
@@ -1186,7 +1387,7 @@ class PublicForm
 			$eyecatched = false;
 
 			// ファイル名
-			$file = substr($post->$k, strripos($post->$k, '=') + 1);
+			$file = static::extractUploadedFilename($post->$k);
 
 			// 年単位のディレクトリに保管する
 			$upload_dirs = wp_upload_dir();

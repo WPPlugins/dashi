@@ -5,14 +5,60 @@ require_once dirname(__FILE__, 4) . '/wp-load.php';
 // アップロードディレクトリのパスを取得（WordPressの /uploads/dashi_uploads/ 配下に限定）
 $upload_dir = wp_upload_dir();
 $base_dir = trailingslashit($upload_dir['basedir']) . 'dashi_uploads/';
+$base_realpath = realpath($base_dir);
 
 // ファイル名を取得（basename でパストラバーサル防止）
-$filename = basename($_GET['path'] ?? '');
+$raw_path = isset($_GET['path']) ? wp_unslash((string) $_GET['path']) : '';
+$filename = sanitize_file_name(wp_basename(rawurldecode($raw_path)));
 
-// 許可拡張子をチェック
-$allowed_ext = ['jpg', 'jpeg', 'pdf'];
+$exp = isset($_GET['exp']) ? intval($_GET['exp']) : 0;
+$sig = isset($_GET['sig']) ? strtolower(trim((string) wp_unslash($_GET['sig']))) : '';
+
+if ($filename === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $filename)) {
+    status_header(403);
+    exit('Forbidden: Invalid file path.');
+}
+
+if ($exp < time() || !preg_match('/^[a-f0-9]{64}$/', $sig)) {
+    status_header(403);
+    exit('Forbidden: Link expired.');
+}
+
+$expected_sig = hash_hmac('sha256', $filename . '|' . $exp, wp_salt('auth'));
+if (!hash_equals($expected_sig, $sig)) {
+    status_header(403);
+    exit('Forbidden: Invalid signature.');
+}
+
+// 公開フォームの既定許可拡張子と整合させる
+$allowed_patterns = [
+    'jpg|jpeg|jpe',
+    'gif',
+    'png',
+    'mp4|m4v',
+    'txt|asc|c|cc|h|srt',
+    'csv',
+    'tsv',
+    'wav',
+    'pdf',
+    'zip',
+    'doc',
+    'pot|pps|ppt',
+    'xla|xls|xlt|xlw',
+    'docx',
+    'xlsx',
+    'pptx',
+];
 $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-if (!in_array($ext, $allowed_ext, true)) {
+$is_allowed = false;
+foreach ($allowed_patterns as $pattern) {
+    $re = '/^(?:' . str_replace('\\|', '|', preg_quote($pattern, '/')) . ')$/i';
+    if (preg_match($re, $ext)) {
+        $is_allowed = true;
+        break;
+    }
+}
+if (!$is_allowed) {
     status_header(403);
     exit('Forbidden: Invalid file type.');
 }
@@ -20,8 +66,9 @@ if (!in_array($ext, $allowed_ext, true)) {
 // 絶対パスを組み立てて検証
 $filepath = realpath($base_dir . $filename);
 if (
+    $base_realpath === false ||
     $filepath === false || // ファイルが存在しない
-    strpos($filepath, realpath($base_dir)) !== 0 || // アップロードディレクトリ外を指している
+    strpos($filepath, $base_realpath) !== 0 || // アップロードディレクトリ外を指している
     !file_exists($filepath)
 ) {
     status_header(404);
@@ -29,12 +76,13 @@ if (
 }
 
 // 適切な Content-Type を送信
-$content_types = [
-    'jpg' => 'image/jpeg',
-    'jpeg' => 'image/jpeg',
-    'pdf' => 'application/pdf',
-];
-header('Content-Type: ' . $content_types[$ext]);
+$wp_filetype = wp_check_filetype($filename);
+$content_type = !empty($wp_filetype['type']) ? $wp_filetype['type'] : 'application/octet-stream';
+header('Content-Type: ' . $content_type);
+header('X-Content-Type-Options: nosniff');
+if (!preg_match('/^(image\/|video\/|audio\/|application\/pdf$)/i', $content_type)) {
+    header('Content-Disposition: attachment; filename="' . rawurlencode($filename) . '"');
+}
 header('Content-Length: ' . filesize($filepath));
 
 // ファイル出力
