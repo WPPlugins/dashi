@@ -6,7 +6,7 @@ Description: Useful classes for creating a custom post type. When you install it
 Author: Jidaikobo Inc.
 Text Domain: dashi
 Domain Path: /languages/
-Version: 3.4.2
+Version: 3.4.4
 Author URI: http://www.jidaikobo.com/
 thx: https://github.com/trentrichardson/jQuery-Timepicker-Addon/tree/master/src
 License: GPL2
@@ -27,28 +27,15 @@ along with this program; if not, write to the Free Software Foundation, Inc.,
 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 */
 
-// Do nothing
+if (!defined('ABSPATH')) exit;
 
 if (defined('WP_INSTALLING') && WP_INSTALLING) return;
 if (defined('REST_REQUEST') && REST_REQUEST) return;
 if (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) return;
 
-// language
-add_action(
-    'init',
-    function () {
-        load_plugin_textdomain(
-            'dashi',
-            FALSE,
-            plugin_basename(__DIR__).'/languages'
-        );
-    },
-    0
-);
-
 // Composer のオートローダーを前提にする。
-$composer_autoload = __DIR__.'/vendor/autoload.php';
-if (!is_readable($composer_autoload))
+$dashi_composer_autoload = __DIR__.'/vendor/autoload.php';
+if (!is_readable($dashi_composer_autoload))
 {
     add_action(
         'admin_notices',
@@ -61,7 +48,7 @@ if (!is_readable($composer_autoload))
     );
     return;
 }
-require_once $composer_autoload;
+require_once $dashi_composer_autoload;
 
 // session
 add_action('template_redirect', array('\\Dashi\\Core\\Session', 'forge'), 10, 0);
@@ -70,8 +57,8 @@ add_action('template_redirect', array('\\Dashi\\Core\\Session', 'forge'), 10, 0)
 define('DASHI_FILE', __FILE__);
 define('DASHI_DIR', __DIR__);
 
-$upload_dir = wp_upload_dir();
-define('DASHI_TMP_UPLOAD_DIR', trailingslashit($upload_dir['basedir']) . 'dashi_uploads/');
+$dashi_upload_dir = wp_upload_dir();
+define('DASHI_TMP_UPLOAD_DIR', trailingslashit($dashi_upload_dir['basedir']) . 'dashi_uploads/');
 
 // forge to init
 \Dashi\Core\Alias::forge();
@@ -129,13 +116,14 @@ register_activation_hook(
             }
         };
 
-        if (is_multisite() && $network_wide)
-        {
-            global $wpdb;
+	        if (is_multisite() && $network_wide)
+	        {
+	            global $wpdb;
 
-            foreach ($wpdb->get_col("SELECT blog_id FROM $wpdb->blogs") as $blog_id) {
-                switch_to_blog($blog_id);
-                $update();
+	            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- マルチサイト全体の一括更新対象を列挙する。
+	            foreach ($wpdb->get_col("SELECT blog_id FROM $wpdb->blogs") as $blog_id) {
+	                switch_to_blog($blog_id);
+	                $update();
                 restore_current_blog();
             }
         } else {
@@ -164,19 +152,28 @@ if (get_option('dashi_keep_ssl_connection'))
 {
     add_action(
         'template_redirect',
-        function()
-        {
+	        function()
+	        {
+	            $https = filter_input(INPUT_SERVER, 'HTTPS', FILTER_UNSAFE_RAW);
+	            $https = is_string($https) ? strtolower(sanitize_text_field($https)) : '';
+
+	            $user_agent = filter_input(INPUT_SERVER, 'HTTP_USER_AGENT', FILTER_UNSAFE_RAW);
+	            $user_agent = is_string($user_agent) ? sanitize_text_field($user_agent) : '';
+
+	            $host = filter_input(INPUT_SERVER, 'HTTP_HOST', FILTER_UNSAFE_RAW);
+	            $host = is_string($host) ? sanitize_text_field($host) : '';
+
+	            $request_uri = filter_input(INPUT_SERVER, 'REQUEST_URI', FILTER_UNSAFE_RAW);
+	            $request_uri = is_string($request_uri) ? sanitize_text_field($request_uri) : '';
+
             // HTTPS
-            if (isset($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) == "on") return;
+            if ($https === 'on') return;
 
             // GuzzleHttp
-            if (
-                isset($_SERVER['HTTP_USER_AGENT']) &&
-                strpos($_SERVER['HTTP_USER_AGENT'], 'GuzzleHttp') !== false
-            ) return;
+            if (strpos($user_agent, 'GuzzleHttp') !== false) return;
 
             // redirect
-            $location = esc_url_raw("https://" . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI']);
+            $location = esc_url_raw("https://" . $host . $request_uri);
             wp_safe_redirect($location, '301'); //Moved Permanently
             exit;
         }

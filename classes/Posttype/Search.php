@@ -1,6 +1,8 @@
 <?php
 namespace Dashi\Core\Posttype;
 
+if (!defined('ABSPATH')) exit;
+
 class Search
 {
     private static $null_byte_deleted_s = '';
@@ -205,13 +207,18 @@ class Search
             }
         }
 
-        // 除外する post_type があるなら追加条件を SQL に加える
-        if (!empty($exclude_post_types)) {
-            global $wpdb;
-            $placeholders = implode(',', array_fill(0, count($exclude_post_types), '%s'));
-            $sql_not_in = $wpdb->prepare(" AND {$wpdb->posts}.post_type NOT IN ($placeholders)", ...$exclude_post_types);
-            $search .= $sql_not_in;
-        }
+	        // 除外する post_type があるなら追加条件を SQL に加える
+	        if (!empty($exclude_post_types)) {
+	            global $wpdb;
+	            $quoted_post_types = array_map(
+	                static function ($post_type) use ($wpdb) {
+	                    return $wpdb->prepare('%s', $post_type);
+	                },
+	                $exclude_post_types
+	            );
+	            $sql_not_in = " AND {$wpdb->posts}.post_type NOT IN (" . implode(',', $quoted_post_types) . ')';
+	            $search .= $sql_not_in;
+	        }
 
         return $search;
 /*
@@ -265,7 +272,7 @@ class Search
         $html = preg_replace('/<style\b[^>]*>(.*?)<\/style>/is', '', $html);
 
         // タグ除去
-        $text = strip_tags($html);
+        $text = wp_strip_all_tags($html);
 
         // 改行・全角スペースを半角スペースに
         $text = str_replace(["\n", "\r", '　'], ' ', $text);
@@ -399,11 +406,16 @@ class Search
      *
      * @return array
      */
-    private static function getBlackList()
-    {
-        global $wpdb;
-        $sql = 'select post_name, post_type from '.$wpdb->posts.' where `post_status` = "publish"';
-        $slugs_posttypes = $wpdb->get_results($sql);
+	    private static function getBlackList()
+	    {
+	        global $wpdb;
+	        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- 既存公開スラッグのブラックリスト生成に使用。
+	        $slugs_posttypes = $wpdb->get_results(
+	            $wpdb->prepare(
+                'SELECT post_name, post_type FROM '.$wpdb->posts.' WHERE post_status = %s',
+                'publish'
+            )
+        );
         $black_list = array();
         foreach ($slugs_posttypes as $slugs_posttype)
         {

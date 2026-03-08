@@ -30,10 +30,11 @@ class CustomFieldValueResolver
             $resolved = $object->{$key};
         }
 
-        return array(
-            'value' => $resolved,
-            'meta_key' => $meta_key,
-        );
+	        return array(
+	            'value' => $resolved,
+	            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- SQL用途ではなく配列キー名。
+	            'meta_key' => $meta_key,
+	        );
     }
 
     /**
@@ -70,17 +71,20 @@ class CustomFieldValueResolver
         $meta_key = $key;
         $tmps = array();
 
-        if (preg_match("/\[(\d*?)\]/", $key, $ms))
-        {
-            $meta_key = preg_replace("/\[\d*?\]/", '', $key);
-            if (
-                isset($_GET['dashi_copy_original_id']) &&
-                is_numeric($_GET['dashi_copy_original_id'])
-            ) {
-                $tmps = get_post_meta($_GET['dashi_copy_original_id'], $meta_key, false);
-            }
-            elseif (is_object($object) && isset($object->ID))
-            {
+	        if (preg_match("/\[(\d*?)\]/", $key, $ms))
+	        {
+	            $meta_key = preg_replace("/\[\d*?\]/", '', $key);
+	            $copy_original_id = filter_input(INPUT_GET, 'dashi_copy_original_id', FILTER_VALIDATE_INT);
+	            $copy_nonce = filter_input(INPUT_GET, '_dashi_copy_nonce', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+	            if (
+	                $copy_original_id &&
+	                is_string($copy_nonce) &&
+	                wp_verify_nonce(sanitize_text_field(wp_unslash($copy_nonce)), 'dashi_copy_post')
+	            ) {
+	                $tmps = get_post_meta($copy_original_id, $meta_key, false);
+	            }
+	            elseif (is_object($object) && isset($object->ID))
+	            {
                 $tmps = get_post_meta($object->ID, $meta_key, false);
             }
 

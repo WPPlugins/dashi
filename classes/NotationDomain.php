@@ -1,6 +1,8 @@
 <?php
 namespace Dashi\Core;
 
+if (!defined('ABSPATH')) exit;
+
 trait NotationDomain
 {
 	static $dashi_mails = array();
@@ -63,17 +65,18 @@ trait NotationDomain
 	 *
 	 * @return Void
 	 */
-	public static function wpcf7ChkDomain()
-	{
-		$wpcf7s = get_posts('post_type=wpcf7_contact_form');
-		$host = isset($_SERVER['HTTP_HOST']) ? esc_html($_SERVER['HTTP_HOST']) : '';
+		public static function wpcf7ChkDomain()
+		{
+			$wpcf7s = get_posts('post_type=wpcf7_contact_form');
+			$host = filter_input(INPUT_SERVER, 'HTTP_HOST', FILTER_UNSAFE_RAW);
+			$host = is_string($host) ? sanitize_text_field($host) : '';
 
 		foreach ($wpcf7s as $wpcf7)
 		{
 			$mails = array();
 			$mails[1] = get_post_meta($wpcf7->ID, '_mail', TRUE);
 			$mails[2] = get_post_meta($wpcf7->ID, '_mail_2', TRUE);
-			$post_title = '<a href="'.site_url('/wp-admin/admin.php?page=wpcf7&post='.$wpcf7->ID.'&action=edit').'">'.esc_html($wpcf7->post_title).'</a>';
+				$post_title = esc_html($wpcf7->post_title);
 
 			// attrs
 			foreach ($mails as $mailnum => $mail)
@@ -112,10 +115,11 @@ trait NotationDomain
 			($mailnum == 1 && $k == 'recipient' && strpos($host, $v) === false)
 		)
 		{
-			add_action('admin_notices', function () use ($v, $post_title)
-			{
-				echo '<div class="message notice notice-warning dashi_error"><p><strong>'.sprintf(__('recipient of mail1 of Contact Form 7 is different from this host. check please: %s [%s]', 'dashi'), $v, $post_title).'</strong></p></div>';
-			});
+				add_action('admin_notices', function () use ($v, $post_title)
+				{
+					/* translators: 1: recipient setting, 2: CF7 post title. */
+					echo '<div class="message notice notice-warning dashi_error"><p><strong>'.sprintf(esc_html__('recipient of mail1 of Contact Form 7 is different from this host. check please: %1$s [%2$s]', 'dashi'), esc_html($v), esc_html($post_title)).'</strong></p></div>';
+				});
 		}
 	}
 
@@ -139,19 +143,21 @@ trait NotationDomain
 			// mail2の送信元のドメインが異なっていたら警告を出す
 			if (strpos($host, $v) === false)
 			{
-				add_action('admin_notices', function () use ($v, $post_title)
-				{
-					echo '<div class="message notice notice-warning dashi_error"><p><strong>'.sprintf(__('sender of mail2 of Contact Form 7 is different from this host. check please: %s [%s]', 'dashi'), $v, $post_title).'</strong></p></div>';
-				});
+					add_action('admin_notices', function () use ($v, $post_title)
+					{
+						/* translators: 1: sender setting, 2: CF7 post title. */
+						echo '<div class="message notice notice-warning dashi_error"><p><strong>'.sprintf(esc_html__('sender of mail2 of Contact Form 7 is different from this host. check please: %1$s [%2$s]', 'dashi'), esc_html($v), esc_html($post_title)).'</strong></p></div>';
+					});
 			}
 
 			// mail2の送信元のにwordpress@を使っていたら警告を出す
 			if (strpos($v, 'wordpress@') !== false)
 			{
-				add_action('admin_notices', function () use ($v, $post_title)
-				{
-					echo '<div class="message notice notice-warning dashi_error"><p><strong>'.sprintf(__('sender of mail2 of Contact Form 7 is using wordpress@. check please: %s [%s]', 'dashi'), $v, $post_title).'</strong></p></div>';
-				});
+					add_action('admin_notices', function () use ($v, $post_title)
+					{
+						/* translators: 1: sender setting, 2: CF7 post title. */
+						echo '<div class="message notice notice-warning dashi_error"><p><strong>'.sprintf(esc_html__('sender of mail2 of Contact Form 7 is using wordpress@. check please: %1$s [%2$s]', 'dashi'), esc_html($v), esc_html($post_title)).'</strong></p></div>';
+					});
 			}
 		}
 	}
@@ -162,9 +168,15 @@ trait NotationDomain
 	 *
 	 * @return Void
 	 */
-	public static function wpcf7ContactList()
-	{
-		$wpcf7s = get_posts('post_type=wpcf7_contact_form');
+		public static function wpcf7ContactList()
+		{
+			$mail_item_labels = array(
+				'subject'            => __('subject', 'dashi'),
+				'sender'             => __('sender', 'dashi'),
+				'recipient'          => __('recipient', 'dashi'),
+				'additional_headers' => __('additional_headers', 'dashi'),
+			);
+			$wpcf7s = get_posts('post_type=wpcf7_contact_form');
 		$html = '';
 		$html.= '<dl>';
 		foreach ($wpcf7s as $wpcf7)
@@ -186,15 +198,16 @@ trait NotationDomain
 				$html.= '<caption>mail '.$mailnum.'</caption>';
 				foreach ($mail as $k => $v)
 				{
-					if ( ! in_array($k, array('subject', 'sender', 'recipient', 'additional_headers'))) continue;
-					$html.= '<tr><th style="white-space: nowrap;">'.__($k, 'dashi').'</th><td>'.esc_html($v).'</td></tr>';
-				}
+						if ( ! in_array($k, array('subject', 'sender', 'recipient', 'additional_headers'))) continue;
+						$label = isset($mail_item_labels[$k]) ? $mail_item_labels[$k] : $k;
+						$html.= '<tr><th style="white-space: nowrap;">'.esc_html($label).'</th><td>'.esc_html($v).'</td></tr>';
+					}
 				$html.= '</table></dd>';
 			}
 		}
 		$html.= '</dl>';
 
-		echo $html;
+			echo wp_kses_post($html);
 	}
 
 	/**
@@ -203,9 +216,14 @@ trait NotationDomain
 	 *
 	 * @return Void
 	 */
-	public static function dashiContactList()
-	{
-		$html = '';
+		public static function dashiContactList()
+		{
+			$mail_item_labels = array(
+				'subject'    => __('subject', 'dashi'),
+				're_subject' => __('re_subject', 'dashi'),
+				'recipient'  => __('recipient', 'dashi'),
+			);
+			$html = '';
 		$html.= '<dl>';
 		foreach (static::$dashi_mails as $posttype_name => $mails)
 		{
@@ -217,13 +235,14 @@ trait NotationDomain
 			$html.= '<dd style="margin:0;"><table class="dashi_tbl">';
 			foreach ($mails as $k => $v)
 			{
-				if ( ! in_array($k, array('subject', 're_subject', 'recipient'))) continue;
-				$html.= '<tr><th style="white-space: nowrap;">'.__($k, 'dashi').'</th><td>'.esc_html($v).'</td></tr>';
-			}
+					if ( ! in_array($k, array('subject', 're_subject', 'recipient'))) continue;
+					$label = isset($mail_item_labels[$k]) ? $mail_item_labels[$k] : $k;
+					$html.= '<tr><th style="white-space: nowrap;">'.esc_html($label).'</th><td>'.esc_html($v).'</td></tr>';
+				}
 			$html.= '</table></dd>';
 		}
 
 		$html.= '</dl>';
-		echo $html;
-	}
+			echo wp_kses_post($html);
+		}
 }

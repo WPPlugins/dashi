@@ -139,6 +139,12 @@ msgstr "xmlrpc.phpを使う"
 msgid "After check html, check this."
 msgstr "生成されているHTML（head内など）を目視確認したら、チェックしてください"
 
+msgid "Confirmed the existence and validity of login-required content for content managed by WordPress."
+msgstr "WordPressに要ログインのページが、ゲストに公開されていないことを確認済み"
+
+msgid "Confirmed the existence and validity of login-required File (direct access)."
+msgstr "ログインしないとアクセスできないはずのファイルに直接アクセスできないことを確認済み"
+
 msgid "After check utility pages, check this."
 msgstr "サイトマップ、サイトポリシー等のページを目視確認したら、チェックしてください"
 
@@ -241,8 +247,8 @@ msgstr "その他"
 
 #:=== errors ===
 
-msgid "install %s plugin ex: %s"
-msgstr "%s プラグインをインストールしてください。例：%s"
+msgid "install %1$s plugin ex: %2$s"
+msgstr "%1$s プラグインをインストールしてください。例：%2$s"
 
 msgid "now development mode. cache is disabled"
 msgstr "出汁は開発者モードです。フィールドキャッシュ利用を停止しています。"
@@ -301,20 +307,20 @@ msgstr "サイトの説明が\"Just another WordPress site\"のままになっ�
 msgid "Some errors exists. Check please."
 msgstr "入力内容が不十分で送信できませんでした。入力内容を確認してください。"
 
-msgid "recipient of mail1 of Contact Form 7 is different from this host. check please: %s [%s]"
-msgstr "Contact Form 7 のmail1の受取人のメールアドレスのホストがこのサーバと異なります。確認してください: %s [%s]"
+msgid "recipient of mail1 of Contact Form 7 is different from this host. check please: %1$s [%2$s]"
+msgstr "Contact Form 7 のmail1の受取人のメールアドレスのホストがこのサーバと異なります。確認してください: %1$s [%2$s]"
 
-msgid "sender of mail2 of Contact Form 7 is different from this host. check please: %s [%s]"
-msgstr "Contact Form 7 のmail2の差出人のメールアドレスのホストがこのサーバと異なります。確認してください: %s [%s]"
+msgid "sender of mail2 of Contact Form 7 is different from this host. check please: %1$s [%2$s]"
+msgstr "Contact Form 7 のmail2の差出人のメールアドレスのホストがこのサーバと異なります。確認してください: %1$s [%2$s]"
 
-msgid "sender of mail2 of Contact Form 7 is using wordpress@. check please: %s [%s]"
-msgstr "Contact Form 7 のmail2の差出人のメールアドレスにwordpress@を使っています。確認してください: %s [%s]"
+msgid "sender of mail2 of Contact Form 7 is using wordpress@. check please: %1$s [%2$s]"
+msgstr "Contact Form 7 のmail2の差出人のメールアドレスにwordpress@を使っています。確認してください: %1$s [%2$s]"
 
 msgid "You can use alphabet and underscore only when use wysiwyg."
 msgstr "wysiwygエディタを使う時にはフィールド名にはアルファベットとアンダースコアしか使えません"
 
-msgid "%s is incorrect argument or setting of custom_fields of %s is wrong."
-msgstr "%sというカスタムフィールドが存在しないか、あるいは、optionsがないなど、%sのカスタムフィールドの設定が間違っています。"
+msgid "%1$s is incorrect argument or setting of custom_fields of %2$s is wrong."
+msgstr "%1$sというカスタムフィールドが存在しないか、あるいは、optionsがないなど、%2$sのカスタムフィールドの設定が間違っています。"
 
 msgid "There is no functions to normalize unicode separation"
 msgstr "Unicode正規化のための関数のない環境です。"
@@ -595,8 +601,8 @@ msgstr "マウス操作で地図上のマーカの位置を微調整してくだ
 
 #:=== admin string ===
 
-msgid "This post is another version of <a href=\"%s\">%s</a>. If you publish, replace post immediately."
-msgstr "この投稿は<a href=\"%s\">「%s」</a>の差し換えです。「公開」すると記事がただちに差し替えられます。"
+msgid "This post is another version of <a href=\"%1$s\">%2$s</a>. If you publish, replace post immediately."
+msgstr "この投稿は<a href=\"%1$s\">「%2$s」</a>の差し換えです。「公開」すると記事がただちに差し替えられます。"
 
 msgid "All of %s"
 msgstr "すべての%s"
@@ -645,8 +651,8 @@ msgstr "コピー"
 msgid "Create Copy of %s"
 msgstr "%s のコピーを作成します"
 
-msgid "%s's Copy%s"
-msgstr "%s のコピー%s"
+msgid "%1$s's Copy%2$s"
+msgstr "%1$s のコピー%2$s"
 
 #:=== status ===
 
@@ -665,16 +671,61 @@ msgstr "下書き"
 msgid "private item"
 msgstr "非公開"
 
+msgid "Scheduled item"
+msgstr "予約"
+
+msgid "Pending item"
+msgstr "承認待ち"
+
+msgid "Draft item"
+msgstr "下書き"
+
+msgid "Private item"
+msgstr "非公開"
+
 msgid "(No Subject)"
 msgstr "(件名なし)"
 
 #:=== CSV ===
 
-msgid "<span title=\"some characters disappear\">Microsoft Excel compatible CSV</span>"
-msgstr "<span title=\"一部文字が表示されなくなります\">Microsoft Excel互換のCSVにする</span>"
+msgid "some characters disappear"
+msgstr "一部文字が表示されなくなります"
+
+msgid "Microsoft Excel compatible CSV"
+msgstr "Microsoft Excel互換のCSVにする"
 
 msgid "Filter options"
 msgstr "候補絞り込み"
 
 msgid "show filter input to narrow down options (select/radio/checkbox)"
 msgstr "選択肢の絞り込み入力を表示（select/radio/checkbox）"
+
+msgid "Title"
+msgstr "タイトル"
+
+msgid "Post Type"
+msgstr "投稿タイプ"
+
+msgid "Status"
+msgstr "ステータス"
+
+msgid "(no title)"
+msgstr "(タイトルなし)"
+
+msgid "Search"
+msgstr "検索"
+
+msgid "Export"
+msgstr "エクスポート"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Home"
+msgstr "Home"
+
+msgid "Submit"
+msgstr "保存"
+
+msgid "Help"
+msgstr "ヘルプ"

@@ -1,8 +1,27 @@
 <?php
 namespace Dashi\Core\Posttype;
 
+if (!defined('ABSPATH')) exit;
+
 class Another
 {
+	private static function originalNonceAction($original_id)
+	{
+		return 'dashi_original_post_' . (int) $original_id;
+	}
+
+	private static function getRequestedOriginalId()
+	{
+		$original_id = filter_input(INPUT_GET, 'dashi_original_id', FILTER_VALIDATE_INT);
+		if (!$original_id) return 0;
+
+		$nonce = filter_input(INPUT_GET, '_dashi_original_nonce', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+		if (!is_string($nonce) || $nonce === '') return 0;
+		if (!wp_verify_nonce($nonce, static::originalNonceAction($original_id))) return 0;
+
+		return (int) $original_id;
+	}
+
     static $anothers = array();
 
     /**
@@ -114,12 +133,20 @@ class Another
                 $str = __('Replace Another version was failed', 'dashi');
                 $str = '<strong style="color: #f00;display:block;">'.$str.'</strong>';
             }
-            else
-            {
-                $str = $post->post_status == 'pending' ?
-                             __('Another version is pending (date: %s)', 'dashi') :
-                             __('Another version is exists (date: %s)', 'dashi');
-                $str = '<strong style="display:block;">'.sprintf($str, date($date_format, $another_utime)).'</strong>';
+	            else
+	            {
+                    if ($post->post_status == 'pending') {
+                        /* translators: %s: date and time */
+                        $str = __('Another version is pending (date: %s)', 'dashi');
+                    } else {
+                        /* translators: %s: date and time */
+                        $str = __('Another version is exists (date: %s)', 'dashi');
+                    }
+                $str = '<strong style="display:block;">'.sprintf(
+                    /* translators: %s: date and time */
+                    $str,
+                    wp_date($date_format, $another_utime)
+                ).'</strong>';
             }
         }
         return $t_time.$str;
@@ -159,38 +186,49 @@ class Another
      *
      * @return  void
      */
-    public static function adminHeadPostPhp ()
-    {
-        global $post;
-        if ( ! isset($post)) return;
+	    public static function adminHeadPostPhp ()
+	    {
+	        global $post;
+	        if ( ! isset($post)) return;
 
         // 通常の編集画面でのリンク文字列用
         $str = static::getAnother($post->ID) ?
-                 'Edit another version' :
-                 'Add another version';
+                 esc_html__('Edit another version', 'dashi') :
+                 esc_html__('Add another version', 'dashi');
 
-        $script = '';
-        $script.= '<script type="text/javascript">';
-        $script.= 'jQuery (function($){';
-        $str = esc_js(esc_html($str));
+	        $script = '';
+	        $script.= '<script type="text/javascript">';
+	        $script.= 'jQuery (function($){';
 
-        // 差し替えの編集画面の場合
-        if (isset($post->dashi_original_id))
-        {
+	        // 差し替えの編集画面の場合
+	        if (isset($post->dashi_original_id))
+	        {
             $original_posttype = get_post_type_object($post->post_type);
             $str = static::getAnother($post->dashi_original_id) ?
-                 sprintf(__('Edit another version of %s', 'dashi'), $original_posttype->label) :
-                 sprintf(__('Add another version of %s', 'dashi'), $original_posttype->label);
-            $str = esc_js(esc_html($str));
-            $script.= '$("title").text("'.$str.'");';
-            $script.= '$("h1.wp-heading-inline").text("'.__($str, 'dashi').'");';
-            $script.= '$("a.page-title-action").hide();';
-        }
-        // 通常の編集画面
-        else
-        {
-            // 差し替えのリンク
-            $script.= '$(".wp-heading-inline").after("<a href=\"'.static::getAnotherLink($post->ID).'\" class=\"page-title-action\">'.__($str, 'dashi').'</a>");';
+                 sprintf(
+                     /* translators: %s: post type label */
+                     __('Edit another version of %s', 'dashi'),
+                     $original_posttype->label
+                 ) :
+	                 sprintf(
+	                     /* translators: %s: post type label */
+	                     __('Add another version of %s', 'dashi'),
+	                     $original_posttype->label
+	                 );
+	            $script.= '$("title").text('.wp_json_encode($str).');';
+	            $script.= '$("h1.wp-heading-inline").text('.wp_json_encode($str).');';
+	            $script.= '$("a.page-title-action").hide();';
+	        }
+	        // 通常の編集画面
+	        else
+	        {
+	            // 差し替えのリンク
+	            $link_html = sprintf(
+	                '<a href="%s" class="page-title-action">%s</a>',
+	                esc_url(static::getAnotherLink($post->ID)),
+	                esc_html($str)
+	            );
+	            $script.= '$(".wp-heading-inline").after('.wp_json_encode($link_html).');';
 
             // 差し替えが存在する場合はステータスを表示する
             if (static::getAnother($post->ID))
@@ -205,6 +243,7 @@ class Another
 
         $script.= '});';
         $script.= '</script>';
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 管理画面用の既存 inline script 出力
         echo $script;
     }
 
@@ -220,11 +259,13 @@ class Another
         $original = get_post($original_id);
         if ( ! $original) return false;
 
-        $another = new \WP_Query(array(
-                'post_type' => $original->post_type,
-                'meta_key' => 'dashi_original_id',
-                'meta_value' => $original_id,
-            ));
+	        $another = new \WP_Query(array(
+	                'post_type' => $original->post_type,
+	                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+	                'meta_key' => 'dashi_original_id',
+	                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+	                'meta_value' => $original_id,
+	            ));
 
         static::$anothers[$original_id] = isset($another->posts[0])
             ? $another->posts[0]
@@ -254,9 +295,9 @@ class Another
         if ($post->post_status == 'publish' && current_user_can('edit_published_posts'))
         {
             $tmps = array();
-            $str = static::getAnother($post->ID) ?
-                     'Edit another version' :
-                     'Add another version';
+	            $str = static::getAnother($post->ID) ?
+	                     esc_html__('Edit another version', 'dashi') :
+	                     esc_html__('Add another version', 'dashi');
 
             // order
             if (isset($actions['edit']))
@@ -270,7 +311,7 @@ class Another
                 unset($actions['inline hide-if-no-js']);
             }
 
-            $tmps['dashi_edit_another'] = '<a href="post-new.php?post_type='.$post->post_type.'&amp;dashi_original_id='.$post->ID.'" title="'.__('Keep this post until another post will be activated', 'dashi').'">'.__($str, 'dashi').'</a>';
+	            $tmps['dashi_edit_another'] = '<a href="' . esc_url(static::getAnotherLink($post->ID)) . '" title="'.esc_attr__('Keep this post until another post will be activated', 'dashi').'">'.$str.'</a>';
 
             $actions = $tmps + $actions;
         }
@@ -286,10 +327,8 @@ class Another
     public static function inhibitPluralAnotherVersion ()
     {
         // オリジナルを取得
-        if ( ! isset($_GET['dashi_original_id'])) return;
-        // $original_id = $_GET['dashi_original_id'];
-        $original_id = filter_input(INPUT_GET, 'dashi_original_id', FILTER_VALIDATE_INT);
-        if (!$original_id) return;
+	        $original_id = static::getRequestedOriginalId();
+	        if (!$original_id) return;
 
         // 差し替えの存在確認
         $another = static::getAnother($original_id);
@@ -297,9 +336,9 @@ class Another
         // 差し替えが存在する場合はリダイレクト
         if ($another)
         {
-            wp_redirect(admin_url('post.php?post='.$another->ID.'&action=edit'));
-            exit;
-        }
+	            wp_safe_redirect(admin_url('post.php?post='.$another->ID.'&action=edit'));
+	            exit;
+	        }
     }
 
     /**
@@ -312,10 +351,8 @@ class Another
         // タクソノミーはjavascriptなので、editFormAfterTitleで
 
         // オリジナルを取得
-        if ( ! isset($_GET['dashi_original_id'])) return;
-        // $original_id = $_GET['dashi_original_id'];
-        $original_id = filter_input(INPUT_GET, 'dashi_original_id', FILTER_VALIDATE_INT);
-        if (!$original_id) return;
+	        $original_id = static::getRequestedOriginalId();
+	        if (!$original_id) return;
 
         $original = get_post($original_id);
 
@@ -363,18 +400,23 @@ class Another
         }
         $checkscript.= '});';
         $checkscript.= '</script>';
-        echo $checkscript;
+        wp_add_inline_script('jquery-core', $checkscript);
 
         // h1をわかりやすく
-        $str = sprintf(__('Add another version of %s', 'dashi'), get_post_type_object($post->post_type)->label);
+        $str = sprintf(
+            /* translators: %s: post type label */
+            __('Add another version of %s', 'dashi'),
+            get_post_type_object($post->post_type)->label
+        );
 
-        $script = '';
-        $script.= '<script type="text/javascript">';
-        $script.= 'jQuery (function($){
-$("title").text("'.$str.' ‹ '.get_bloginfo('site-name').' — WordPress");
-$("h1.wp-heading-inline").text("'.$str.'");
+	        $script = '';
+	        $script.= '<script type="text/javascript">';
+	        $script.= 'jQuery (function($){
+$("title").text('.wp_json_encode($str.' ‹ '.get_bloginfo('site-name').' — WordPress').');
+$("h1.wp-heading-inline").text('.wp_json_encode($str).');
 });';
-        $script.= '</script>';
+	        $script.= '</script>';
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 管理画面用の既存 inline script 出力
         echo $script;
     }
 
@@ -386,10 +428,9 @@ $("h1.wp-heading-inline").text("'.$str.'");
 	static public function editFormAfterTitle()
 	{
 		global $post;
-		$original_id = isset($_GET['dashi_original_id']) ?
-								 filter_input(INPUT_GET, 'dashi_original_id', FILTER_VALIDATE_INT) :
-								 $post->dashi_original_id;
-		if ( ! $original_id) return;
+			$requested_original_id = static::getRequestedOriginalId();
+			$original_id = $requested_original_id ?: (isset($post->dashi_original_id) ? (int) $post->dashi_original_id : 0);
+			if ( ! $original_id) return;
 		echo '<input type="hidden" name="dashi_original_id" value="'.intval($original_id).'" />';
 		echo '<style type="text/css" scoped="scoped">#edit-slug-box {display: none}</style>';
 
@@ -432,9 +473,16 @@ $("h1.wp-heading-inline").text("'.$str.'");
 
 		if (is_string($link))
 		{
-			echo sprintf(__('This post is another version of <a href="%s">%s</a>. If you publish, replace post immediately.', 'dashi'), $link, esc_html($original->post_title));
+				echo wp_kses_post(
+                    sprintf(
+                        /* translators: 1: original post URL, 2: original post title */
+                        __('This post is another version of <a href="%1$s">%2$s</a>. If you publish, replace post immediately.', 'dashi'),
+                        esc_url($link),
+                        esc_html($original->post_title)
+                    )
+                );
+			}
 		}
-	}
 
 	/**
 	 * echoTaxonomyScript
@@ -442,15 +490,14 @@ $("h1.wp-heading-inline").text("'.$str.'");
 	 * @param  object $original
 	 * @return  void
 	 */
-	private static function echoTaxonomyScript ($original)
-	{
-		$class = P::post2class($original);
-		if ($class && isset($_GET['dashi_original_id']))
+		private static function echoTaxonomyScript ($original)
 		{
-			$script = '';
-			$script.= '<script type="text/javascript">';
-			foreach ($class::get('taxonomies') as $taxonomy_name => $taxonomy)
-			{
+			$class = P::post2class($original);
+				if ($class && static::getRequestedOriginalId())
+				{
+				$script = '';
+				foreach ($class::get('taxonomies') as $taxonomy_name => $taxonomy)
+				{
 				// update taxonomy
 				$taxes = wp_get_object_terms($original->ID, $taxonomy_name);
 				$ul_id = $taxonomy_name.'checklist';
@@ -463,8 +510,8 @@ $("h1.wp-heading-inline").text("'.$str.'");
 				}
 				$checkstr = '['.join(',',$checks).']';
 
-			$script.= 'jQuery (function($){
-var checkstr = '.$checkstr.';
+				$script.= 'jQuery (function($){
+	var checkstr = '.$checkstr.';
 
 $("#'.$ul_id.'").find(":input").each(function(){
 	if (checkstr.indexOf(parseInt($(this).val())) == -1)
@@ -477,12 +524,13 @@ $("#'.$ul_id.'").find(":input").each(function(){
 	}
 });
 
-});';
+	});';
+				}
+				$script = '<script type="text/javascript">'.$script.'</script>';
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 管理画面用の既存 inline script 出力
+				echo $script;
 			}
-			$script.= '</script>';
-			echo $script;
 		}
-	}
 
 	/**
 	 * savePost
@@ -511,9 +559,9 @@ $("#'.$ul_id.'").find(":input").each(function(){
 		)
 		{
 			static::replacePosts ($dashi_original_id, $another->ID);
-			wp_redirect(admin_url('post.php?post='.$original->ID.'&action=edit'));
-			exit;
-		}
+				wp_safe_redirect(admin_url('post.php?post='.$original->ID.'&action=edit'));
+				exit;
+			}
 
 		// dashi_original_idを加える
 		Save::cudPostmeta($post_id, 'dashi_original_id', intval($dashi_original_id));
@@ -532,8 +580,12 @@ $("#'.$ul_id.'").find(":input").each(function(){
 		// ダッシュボードを表示した時だけ走るようにする
 		global $pagenow;
 
-		$http = is_ssl() ? 'https://' : 'http://';
-		$url = untrailingslashit($http . $_SERVER["HTTP_HOST"] . $_SERVER["REQUEST_URI"]);
+			$http = is_ssl() ? 'https://' : 'http://';
+			$host = filter_input(INPUT_SERVER, 'HTTP_HOST', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+			$request_uri = filter_input(INPUT_SERVER, 'REQUEST_URI', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+			$host = is_string($host) ? sanitize_text_field(wp_unslash($host)) : '';
+			$request_uri = is_string($request_uri) ? sanitize_text_field(wp_unslash($request_uri)) : '';
+			$url = untrailingslashit($http . $host . $request_uri);
 
 		$is_dashboard = ($pagenow == 'index.php' && is_admin());
 		$is_toppage = $url == home_url();
@@ -543,12 +595,13 @@ $("#'.$ul_id.'").find(":input").each(function(){
 		// 取り残された差し替え記事を探す
         $now = current_time('mysql'); // 日時フォーマット: Y-m-d H:i:s
 
-        $args = [
-            'post_type'      => 'any',
-            'post_status'    => ['publish', 'future'],
-            'meta_query'     => [
-                [
-                    'key'     => 'dashi_original_id',
+	        $args = [
+	            'post_type'      => 'any',
+	            'post_status'    => ['publish', 'future'],
+	            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+	            'meta_query'     => [
+	                [
+	                    'key'     => 'dashi_original_id',
                     'compare' => 'EXISTS',
                 ],
             ],
@@ -600,7 +653,14 @@ $("#'.$ul_id.'").find(":input").each(function(){
 	public static function getAnotherLink ($post_id)
 	{
 		$posttype = P::class2posttype(P::postid2class($post_id));
-		return 'post-new.php?post_type='.$posttype.'&amp;dashi_original_id='.$post_id;
+		$url = add_query_arg(
+			array(
+				'post_type' => $posttype,
+				'dashi_original_id' => (int) $post_id,
+			),
+			'post-new.php'
+		);
+		return wp_nonce_url($url, static::originalNonceAction($post_id), '_dashi_original_nonce');
 	}
 
 	/**
@@ -683,8 +743,17 @@ $("#'.$ul_id.'").find(":input").each(function(){
 		if (get_option('dashi_another_done_sendmail'))
 		{
 			$to = get_option('admin_email');
-			$subject = sprintf(__('WordPress: Failed to Publish Another @ %s', 'dashi'), home_url());
-			$message = sprintf(__("Failed to update content.\n\n%s\n\n%s\nDashi Plugin", 'dashi'), get_permalink($original_id), "-- \n");
+				$subject = sprintf(
+                    /* translators: %s: site URL */
+                    __('WordPress: Failed to Publish Another @ %s', 'dashi'),
+                    home_url()
+                );
+				$message = sprintf(
+                    /* translators: 1: post permalink, 2: message separator */
+                    __("Failed to update content.\n\n%1\$s\n\n%2\$s\nDashi Plugin", 'dashi'),
+                    get_permalink($original_id),
+                    "-- \n"
+                );
 			\Dashi\Core\Mail::send($to, $subject, $message);
 
 			// 管理者と別のユーザが記事を作っていたらそちらにも送信する
@@ -708,8 +777,17 @@ $("#'.$ul_id.'").find(":input").each(function(){
 		if (get_option('dashi_another_done_sendmail'))
 		{
 			$to = get_option('admin_email');
-			$subject = sprintf(__('WordPress: Publish Another @ %s', 'dashi'), home_url());
-			$message = sprintf(__("Update content has done by reserved content.\n\n%s\n\n%s\nDashi Plugin", 'dashi'), get_permalink($posted_id), "-- \n");
+				$subject = sprintf(
+                    /* translators: %s: site URL */
+                    __('WordPress: Publish Another @ %s', 'dashi'),
+                    home_url()
+                );
+				$message = sprintf(
+                    /* translators: 1: post permalink, 2: message separator */
+                    __("Update content has done by reserved content.\n\n%1\$s\n\n%2\$s\nDashi Plugin", 'dashi'),
+                    get_permalink($posted_id),
+                    "-- \n"
+                );
 			\Dashi\Core\Mail::send($to, $subject, $message);
 
 			// 管理者と別のユーザが記事を作っていたらそちらにも送信する

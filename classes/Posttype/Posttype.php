@@ -1,6 +1,8 @@
 <?php
 namespace Dashi\Core\Posttype;
 
+if (!defined('ABSPATH')) exit;
+
 class Posttype
 {
 	protected static $_instances = array();
@@ -149,25 +151,30 @@ class Posttype
 			'wp_enqueue_scripts',
 			function ()
 			{
-				wp_enqueue_style(
-					'dashi_datetimepicker_css',
-					plugins_url('assets/css/jquery-ui-timepicker-addon.css', DASHI_FILE)
-				);
+					wp_enqueue_style(
+						'dashi_datetimepicker_css',
+						plugins_url('assets/css/jquery-ui-timepicker-addon.css', DASHI_FILE),
+						array(),
+						'1.1'
+					);
 
-				wp_enqueue_style(
-					'dashi_css',
-					plugins_url('assets/css/css.css', DASHI_FILE)
-				);
+					wp_enqueue_style(
+						'dashi_css',
+						plugins_url('assets/css/css.css', DASHI_FILE),
+						array(),
+						'1.1'
+					);
 
 				if (get_option('dashi_google_map_api_key'))
 				{
-					wp_enqueue_script(
-						'dashi_google_map_api_key_js',
-						'https://maps.google.com/maps/api/js?key='.
-							esc_html(get_option('dashi_google_map_api_key')),
-						array(),
-						null // API key のために ver を含めない
-					);
+						wp_enqueue_script(
+							'dashi_google_map_api_key_js',
+							'https://maps.google.com/maps/api/js?key='.
+								esc_html(get_option('dashi_google_map_api_key')),
+							array(),
+							'1.1',
+							false
+						);
 				}
 
 				wp_enqueue_script(
@@ -197,10 +204,13 @@ class Posttype
 				$class = \Dashi\Core\Posttype\Posttype::posttype2class($post_type);
 				if ( ! $class || $class::get('is_dashi') === false) return;
 
-				wp_enqueue_script(
-					'dashi_js_uploader',
-					plugins_url('assets/js/uploader.js', DASHI_FILE)
-				);
+					wp_enqueue_script(
+						'dashi_js_uploader',
+						plugins_url('assets/js/uploader.js', DASHI_FILE),
+						array('jquery'),
+						'1.1',
+						true
+					);
 
 				wp_enqueue_script(
 					'dashi_js_timepicker',
@@ -219,23 +229,30 @@ class Posttype
 				);
 
 				// redundancy...
-				wp_enqueue_style(
-					'dashi_datetimepicker_css',
-					plugins_url('assets/css/jquery-ui-timepicker-addon.css', DASHI_FILE)
-				);
+					wp_enqueue_style(
+						'dashi_datetimepicker_css',
+						plugins_url('assets/css/jquery-ui-timepicker-addon.css', DASHI_FILE),
+						array(),
+						'1.1'
+					);
 
-				wp_enqueue_style(
-					'dashi_css',
-					plugins_url('assets/css/css.css', DASHI_FILE)
-				);
+					wp_enqueue_style(
+						'dashi_css',
+						plugins_url('assets/css/css.css', DASHI_FILE),
+						array(),
+						'1.1'
+					);
 
 				if (get_option('dashi_google_map_api_key'))
 				{
-					wp_enqueue_script(
-						'dashi_google_map_api_key_js',
-						'https://maps.google.com/maps/api/js?key='.
-						esc_html(get_option('dashi_google_map_api_key'))
-					);
+						wp_enqueue_script(
+							'dashi_google_map_api_key_js',
+							'https://maps.google.com/maps/api/js?key='.
+							esc_html(get_option('dashi_google_map_api_key')),
+							array(),
+							'1.1',
+							false
+						);
 				}
 
 				wp_enqueue_style('thickbox');
@@ -275,13 +292,13 @@ class Posttype
 			function ($enter_title_here, $post)
 			{
 				$post_type = get_post_type_object($post->post_type);
-				if (
-					isset($post_type->labels->enter_title_here) &&
-					$post_type->labels->enter_title_here &&
-					is_string($post_type->labels->enter_title_here))
-				{
-					$enter_title_here = esc_html($post_type->labels->enter_title_here);
-				}
+					if (
+						isset($post_type->labels->enter_title_here) &&
+						$post_type->labels->enter_title_here &&
+						is_string($post_type->labels->enter_title_here))
+					{
+						$enter_title_here = $post_type->labels->enter_title_here;
+					}
 				return $enter_title_here;
 			},
 			10,
@@ -390,11 +407,17 @@ class Posttype
         $posttypes = PosttypeClassResolver::collect($posttypes_files);
         $posttypes = array_merge($posttypes, PosttypeDefaultLoader::load($posttypes));
 
-		// 出汁由来でないポストタイプの取得
-		global $wpdb;
-		$sql = 'SELECT `post_type` FROM '.$wpdb->posts.' GROUP BY `post_type`;';
-        $virtuals = PosttypeVirtualRegistry::collect($wpdb->get_results($sql), $posttypes);
-        $posttypes = array_merge($posttypes, $virtuals['classes']);
+			// 出汁由来でないポストタイプの取得
+				global $wpdb;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- 既存 post_type の動的収集に使用。
+				$post_type_rows = array_map(
+					static function ($post_type) {
+						return (object) array('post_type' => $post_type);
+				},
+				(array) $wpdb->get_col("SELECT DISTINCT post_type FROM {$wpdb->posts}") // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- 既存 post_type の動的収集に使用。
+			);
+	        $virtuals = PosttypeVirtualRegistry::collect($post_type_rows, $posttypes);
+	        $posttypes = array_merge($posttypes, $virtuals['classes']);
 
         foreach ($virtuals['posttypes'] as $posttype)
         {
@@ -491,16 +514,18 @@ class Posttype
 	private static function countMetaboxAmount($key, $val)
 	{
 		$allnum = 0;
-		if (
-			isset($_GET['dashi_copy_original_id']) &&
-			is_numeric($_GET['dashi_copy_original_id'])
-		)
+		$copy_original_id = filter_input(INPUT_GET, 'dashi_copy_original_id', FILTER_VALIDATE_INT);
+		$copy_nonce = filter_input(INPUT_GET, '_dashi_copy_nonce', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+		$is_valid_copy_context = $copy_original_id &&
+			is_string($copy_nonce) &&
+			wp_verify_nonce(sanitize_text_field(wp_unslash($copy_nonce)), 'dashi_copy_post');
+		if ($is_valid_copy_context)
 		{
-			$post_id = filter_input(INPUT_GET, 'dashi_copy_original_id', FILTER_SANITIZE_NUMBER_INT);
+			$post_id = $copy_original_id;
 		}
 		else
 		{
-			$post_id = filter_input(INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT);
+			$post_id = filter_input(INPUT_GET, 'post', FILTER_VALIDATE_INT);
 		}
 
 		// fieldsの場合、入力されている最大値を用いる。
@@ -707,26 +732,34 @@ class Posttype
 		if ( ! $posttype::get('is_dashi')) return;
 		if (in_array($posttype, static::$defaults)) return;
 
-		$name = $posttype::get('post_type');
-		if (in_array($name, static::$banned))
-		{
-			throw new \Exception (sprintf(__('%s is cannot use as posttype name', 'dashi'), $name));
-		}
+				$name = $posttype::get('post_type');
+					if (in_array($name, static::$banned))
+					{
+						/* translators: %s: post type name. */
+						$message = sprintf(__('%s is cannot use as posttype name', 'dashi'), $name); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- 例外メッセージ用途。
+						throw new \Exception($message); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- 例外メッセージ用途。
+					}
 
-        $name = __($posttype::get('name'), 'dashi');
-		$singular_name = $posttype::get('singular_name') ?: $name;
+	        // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+	        $name = __($posttype::get('name'), 'dashi');
+			$singular_name = $posttype::get('singular_name') ?: $name;
 
 		$labels = array(
 			'name'              => $name,
 			'singular_name'     => $singular_name,
 			'menu_name'         => $posttype::get('menu_name') ?: $name,
-			'add_new'           => sprintf(__('add %s', 'dashi'), $singular_name),
-			'add_new_item'      => sprintf(__('add %s', 'dashi'), $singular_name),
-			'edit_item'         => sprintf(__('edit %s', 'dashi'), $singular_name),
-			'new_item'          => sprintf(__('new %s', 'dashi'), $singular_name),
-			'view_item'         => sprintf(__('view %s', 'dashi'), $singular_name),
-			'parent_item_colon' => '',
-		);
+				/* translators: %s: singular post type name. */
+				'add_new'           => sprintf(__('add %s', 'dashi'), $singular_name),
+				/* translators: %s: singular post type name. */
+				'add_new_item'      => sprintf(__('add %s', 'dashi'), $singular_name),
+				/* translators: %s: singular post type name. */
+				'edit_item'         => sprintf(__('edit %s', 'dashi'), $singular_name),
+				/* translators: %s: singular post type name. */
+				'new_item'          => sprintf(__('new %s', 'dashi'), $singular_name),
+				/* translators: %s: singular post type name. */
+				'view_item'         => sprintf(__('view %s', 'dashi'), $singular_name),
+				'parent_item_colon' => '',
+			);
 
 		// post_title の place holder
 		if ($posttype::get('enter_title_here'))
@@ -806,12 +839,14 @@ class Posttype
 	private static function registerTaxonomy ($posttype)
 	{
 		$custom_fields_taxonomies = $posttype::get('custom_fields_taxonomies');
-		foreach ($posttype::get('taxonomies') as $name => $val)
-		{
-			if (in_array($name, static::$banned))
+			foreach ($posttype::get('taxonomies') as $name => $val)
 			{
-				throw new \Exception (sprintf(__('%s is cannot use as taxonomy name', 'dashi'), $name));
-			}
+					if (in_array($name, static::$banned))
+					{
+						/* translators: %s: taxonomy name. */
+						$message = sprintf(__('%s is cannot use as taxonomy name', 'dashi'), $name); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- 例外メッセージ用途。
+						throw new \Exception($message); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- 例外メッセージ用途。
+					}
 			register_taxonomy($name, $posttype::get('post_type'), $val);
 
 			if ( ! array_key_exists($name, $custom_fields_taxonomies)) continue;

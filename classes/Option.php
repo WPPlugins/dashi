@@ -1,8 +1,46 @@
 <?php
 namespace Dashi\Core;
 
+if (!defined('ABSPATH')) exit;
+
 class Option
 {
+	private static function getSettingPageAllowedHtml()
+	{
+		return array(
+			'div' => array('class' => true, 'id' => true, 'style' => true),
+			'br' => array(),
+			'h1' => array(),
+			'h2' => array(),
+			'form' => array('action' => true, 'method' => true),
+			'fieldset' => array('style' => true),
+			'legend' => array(),
+			'label' => array('for' => true),
+			'input' => array(
+				'type' => true,
+				'name' => true,
+				'value' => true,
+				'id' => true,
+				'size' => true,
+				'class' => true,
+				'checked' => true,
+			),
+			'textarea' => array(
+				'name' => true,
+				'id' => true,
+				'style' => true,
+			),
+			'p' => array(),
+			'span' => array('title' => true),
+			'a' => array(
+				'href' => true,
+				'title' => true,
+				'class' => true,
+			),
+			'code' => array(),
+		);
+	}
+
 	private static $opts = array(
 		'dashi_activate_pagepart' => 'Activate page part',
 		'dashi_enrich_search_result_page' => 'Enrich search result page',
@@ -105,10 +143,10 @@ class Option
 		$html = '';
 		$html.= '<div class="wrap">';
 		$html.= '<div id="icon-themes" class="icon32"><br /></div>';
-		$html.= '<h1>'.__('Dashi Framework', 'dashi').' '.__("Settings").'</h1>';
+		$html.= '<h1>'.__('Dashi Framework', 'dashi').' '.__("Settings", 'dashi').'</h1>';
 		$html.= '<div class="postbox" style="margin-top: 15px;">';
 		$html.= '<div class="inside">';
-		$html.= '<h2>'.__("Settings").'</h2>';
+		$html.= '<h2>'.__("Settings", 'dashi').'</h2>';
 
 		$html.= '<form action="" method="POST">';
 
@@ -123,25 +161,29 @@ class Option
 			if (substr($k, 0, 17) == 'dashi_auto_update') continue;
 			$opt = get_option($k);
 			$checked = $opt ? ' checked="checked"' : '';
-			$html.= '<p><label><input type="checkbox" name="'.$k.'" value="1"'.$checked.' />'.__($v, 'dashi').'</label></p>';
+				// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+				$html.= '<p><label><input type="checkbox" name="'.$k.'" value="1"'.$checked.' />'.__($v, 'dashi').'</label></p>';
 		}
 
 		// Google Map
 		$k = 'dashi_google_map_api_key';
 		$html.= '<fieldset style="border: 1px #aaa solid;padding: 10px 15px 0;margin:0 0 10px;"><legend><label for="'.$k.'">Google Map API Key</label></legend>';
 		$html.= '<input type="text" name="'.$k.'" id="'.$k.'" size="40" value="'.get_option($k).'" />';
-		$html.= '<p>'.__(static::$opts[$k], 'dashi').'</p></fieldset>';
+			// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+			$html.= '<p>'.__(static::$opts[$k], 'dashi').'</p></fieldset>';
 
 		// sitemap depth
 		$k = 'dashi_sitemap_depth_of_page';
-		$html.= '<fieldset style="border: 1px #aaa solid;padding: 10px 15px 10px;"><legend><label for="'.$k.'">'.__(static::$opts[$k], 'dashi').'</label></legend>';
+			// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+			$html.= '<fieldset style="border: 1px #aaa solid;padding: 10px 15px 10px;"><legend><label for="'.$k.'">'.__(static::$opts[$k], 'dashi').'</label></legend>';
 		$html.= '<input type="text" name="'.$k.'" id="'.$k.'" size="5" value="'.get_option($k).'" />';
 		$html.= '</fieldset>';
 
 		// sitemap depth
 		$k = 'dashi_sitemap_home_string';
-		$html.= '<fieldset style="border: 1px #aaa solid;padding: 10px 15px 10px;"><legend><label for="'.$k.'">'.__(static::$opts[$k], 'dashi').'</label></legend>';
-		$value = get_option($k) ?: __('Home');
+			// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+			$html.= '<fieldset style="border: 1px #aaa solid;padding: 10px 15px 10px;"><legend><label for="'.$k.'">'.__(static::$opts[$k], 'dashi').'</label></legend>';
+		$value = get_option($k) ?: __('Home', 'dashi');
 		$html.= '<input type="text" name="'.$k.'" id="'.$k.'" size="20" value="'.$value.'" />';
 		$html.= '</fieldset>';
 
@@ -157,17 +199,19 @@ class Option
 		foreach ($updates as $update)
 		{
 			$checked = get_option($update) ? ' checked="checked"' : '';
-			$html.= '<p><label><input type="checkbox" name="'.$update.'" id="'.$update.'" size="20" value="1"'.$checked.' />'.__(static::$opts[$update], 'dashi').'</label></p>';
+				// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+				$html.= '<p><label><input type="checkbox" name="'.$update.'" id="'.$update.'" size="20" value="1"'.$checked.' />'.__(static::$opts[$update], 'dashi').'</label></p>';
 		}
 		$html.= '</fieldset>';
 
 		// specify search index url
 		$k = 'dashi_specify_search_index';
-		$html.= '<fieldset style="border: 1px #aaa solid;padding: 10px 15px 10px;"><legend><label for="'.$k.'">'.__(static::$opts[$k], 'dashi').'</label></legend>';
+			// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+			$html.= '<fieldset style="border: 1px #aaa solid;padding: 10px 15px 10px;"><legend><label for="'.$k.'">'.__(static::$opts[$k], 'dashi').'</label></legend>';
 		$html.= '<textarea style="width: 100%;min-height:6em" name="'.$k.'" id="'.$k.'">'.get_option($k).'</textarea>';
 		$html.= '</fieldset>';
 
-		$html.= '<p><input type="submit" value="'.__('Submit').'" class="button button-primary button-large" /></p>';
+		$html.= '<p><input type="submit" value="'.__('Submit', 'dashi').'" class="button button-primary button-large" /></p>';
 		$html.= '</form>';
 		$html.= '</div><!--/.inside-->';
 		$html.= '</div><!--/.postbox-->';
@@ -177,15 +221,15 @@ class Option
 		$html.= '<div id="icon-themes" class="icon32"><br /></div>';
 		$html.= '<div class="postbox" style="margin-top: 15px;">';
 		$html.= '<div class="inside" id="help_area">';
-		$html.= '<h2>'.__("Help").'</h2>';
+		$html.= '<h2>'.__("Help", 'dashi').'</h2>';
 		$html.= '<div><a href="?page=dashi_options&amp;help=posttype#help_area">Post Type</a> | ';
 		$html.= '<a href="?page=dashi_options&amp;help=shortcode#help_area">shortcode</a> | ';
 		$html.= '<a href="?page=dashi_options&amp;help=seo#help_area">SEO</a> | ';
 		$html.= '<a href="?page=dashi_options&amp;help=hooks#help_area">Hooks</a> | ';
 		$html.= '</div>';
 
-		$html.= '<div class="inside">';
-		echo $html;
+			$html.= '<div class="inside">';
+			echo wp_kses($html, static::getSettingPageAllowedHtml());
 ?>
 <textarea style="width: 100%;height: 500px;border: 1px #aaa solid;padding: 10px;font-family: monospace;">
 <?php
@@ -207,13 +251,13 @@ elseif (input::get('help') == 'shortcode')
 }
 elseif (input::get('help') == 'seo')
 {
-	echo '1. '.__('Prepare sitemap.xml.', 'dashi')."\n";
-	echo '2. '.__('Prepare Gmail account.', 'dashi')."\n";
-	echo '3. '.__('Create Google Analytics account by Gmail account.', 'dashi')."\n";
-	echo '4. '.__('Set Google Analytics JavaScript in the head of html.', 'dashi')."\n";
-	echo '5. '.__('Manage -> Properties -> setting -> Search Console', 'dashi')."\n";
-	echo '6. '.__('Create account at Search Console and add site and confirm it.', 'dashi')."\n";
-	echo '7. '.__('Create Microsoft account by Gmail account.', 'dashi')."\n";
+		echo '1. '.esc_html__('Prepare sitemap.xml.', 'dashi')."\n";
+		echo '2. '.esc_html__('Prepare Gmail account.', 'dashi')."\n";
+		echo '3. '.esc_html__('Create Google Analytics account by Gmail account.', 'dashi')."\n";
+		echo '4. '.esc_html__('Set Google Analytics JavaScript in the head of html.', 'dashi')."\n";
+		echo '5. '.esc_html__('Manage -> Properties -> setting -> Search Console', 'dashi')."\n";
+		echo '6. '.esc_html__('Create account at Search Console and add site and confirm it.', 'dashi')."\n";
+		echo '7. '.esc_html__('Create Microsoft account by Gmail account.', 'dashi')."\n";
 }
 elseif (input::get('help') == 'hooks')
 {
@@ -231,6 +275,6 @@ else
 		$html.= '</div><!--/.postbox-->';
 		$html.= '</div><!--/.wrap-->';
 
-		echo $html;
+			echo wp_kses($html, static::getSettingPageAllowedHtml());
+		}
 	}
-}
