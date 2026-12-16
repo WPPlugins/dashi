@@ -280,6 +280,9 @@ class Field
     {
         $options_html = '';
         $name_attr = esc_attr($name);
+        // 管理画面では既存の選択肢IDを維持し、公開画面では先頭をエラーリンクの参照先にする。
+        $field_id = is_admin() ? '' : ($attrs['id'] ?? '');
+        unset($attrs['id']);
 
         $filter_id = '';
         if ($filterable)
@@ -289,10 +292,12 @@ class Field
 
         foreach ($options as $key => $text) {
             $key_attr = esc_attr($key);
+            $input_id = $field_id !== '' ? esc_attr($field_id) : $name_attr . '_' . $key_attr;
+            $field_id = '';
             $checked = $key == $value ? ' checked="checked"' : '';
-            $options_html .= '<label for="'.$name_attr.'_'.$key_attr.'" class="label_fb dashi_filter_item" data-dashi-filter-text="'.
+            $options_html .= '<label for="'.$input_id.'" class="label_fb dashi_filter_item" data-dashi-filter-text="'.
                 esc_attr($text).'">';
-            $options_html .= '<input type="radio" name="'.$name_attr.'" value="'.$key_attr.'" id="'.$name_attr.'_'.$key_attr.'"'.$checked.' '.static::array_to_attr($attrs).' />';
+            $options_html .= '<input type="radio" name="'.$name_attr.'" value="'.$key_attr.'" id="'.$input_id.'"'.$checked.' '.static::array_to_attr($attrs).' />';
             $options_html .= esc_html($text);
             $options_html .= '</label>';
         }
@@ -339,6 +344,9 @@ class Field
     {
         $options_html = '';
         $name_attr = esc_attr($name);
+        // 管理画面では既存の選択肢IDを維持し、公開画面では先頭をエラーリンクの参照先にする。
+        $field_id = is_admin() ? '' : ($attrs['id'] ?? '');
+        unset($attrs['id']);
 
         $filter_id = '';
         if ($filterable)
@@ -349,7 +357,8 @@ class Field
         foreach ($options as $key => $text)
         {
             $key_attr = esc_attr($key);
-            $input_id = $name_attr . '_' . $key_attr;
+            $input_id = $field_id !== '' ? esc_attr($field_id) : $name_attr . '_' . $key_attr;
+            $field_id = '';
             $checked = is_array($value) && in_array($key, $value) ? ' checked="checked"' : '';
 
             $options_html .= '<label for="' . $input_id . '" class="label_fb dashi_filter_item" data-dashi-filter-text="'.

@@ -3,7 +3,7 @@
         'name' => 'jidaikobo/dashi-runtime',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'fd918d76d38b4977a6821527cd1ce3702b9f61b3',
+        'reference' => 'f55f987c756cb50c632c5b51d7f79d1985b07e7a',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'jidaikobo/dashi-runtime' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'fd918d76d38b4977a6821527cd1ce3702b9f61b3',
+            'reference' => 'f55f987c756cb50c632c5b51d7f79d1985b07e7a',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

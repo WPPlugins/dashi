@@ -1104,6 +1104,16 @@ class PublicForm
         return array_values($ids);
     }
 
+    private static function inputId($key, array $definition)
+    {
+        $normalized = CustomFieldAttributeNormalizer::normalize($key, $definition['attrs'] ?? []);
+        if (isset($definition['wysiwyg']) && ($definition['type'] ?? '') === 'textarea') {
+            return $normalized['id_str'];
+        }
+        $id = $normalized['attrs']['id'];
+        return in_array($definition['type'] ?? '', ['file', 'file_media'], true) ? 'upload_field_' . $id : $id;
+    }
+
 	/**
 	 * form
 	 *
@@ -1127,11 +1137,13 @@ class PublicForm
 			$html.= '<section id="dashi_public_form_error">';
 			$html.= '<h1>'.__('Some errors exists. Check please.', 'dashi').'</h1>';
 			$html.= '<ul>';
+			$flat_fields = $class::getFlatCustomFields();
 			foreach ($errors as $k => $each_errors)
 			{
+				$target = self::inputId($k, $flat_fields[$k] ?? []);
 				foreach ($each_errors as $error)
 				{
-					$html.= '<li><a href="#dashi_'.$k.'">'.esc_html($error).'</a></li>';
+					$html.= '<li><a href="#'.esc_attr($target).'">'.esc_html($error).'</a></li>';
 				}
 			}
 			$html.= '</ul>';
@@ -1169,7 +1181,7 @@ class PublicForm
 				$label = $safe_title.$required;
 				if (isset($attrs['type']) && ! in_array($attrs['type'], array('checkbox', 'radio')))
 				{
-					$label = '<label for="dashi_'.$field.'">'.$label.'</label>';
+					$label = '<label for="'.esc_attr(self::inputId($field, $attrs)).'">'.$label.'</label>';
 				}
 
 			// 複数フィールドの場合の taxonomy 設定
@@ -1227,7 +1239,7 @@ class PublicForm
 			}
 			else
 			{
-				$field = \Dashi\Core\Posttype\CustomFields::_addMetaFieldsCallback($vals, $attrs, true, false);
+				$field = \Dashi\Core\Posttype\CustomFields::_addMetaFieldsCallback($vals, $attrs, true, false, true);
 			}
 
 			$template = isset($attrs['fieldset_template']) ?
@@ -1685,7 +1697,9 @@ class PublicForm
         $fields = $class::getFlatCustomFields();
         $form = P::class2posttype($class);
         $persisted = array_intersect_key((array) $vals, array_filter($fields, static function ($attrs) {
-            return ($attrs['store_data'] ?? true) != false && empty($attrs['private_form_only']);
+            // 展開後も fields を持つ親は見出し。保存・照合するのは個々の入力項目のみ。
+            return !is_array($attrs['fields'] ?? null)
+                && ($attrs['store_data'] ?? true) != false && empty($attrs['private_form_only']);
         }));
         $uploads = [];
         foreach ($fields as $field => $attrs) {
@@ -2033,7 +2047,7 @@ class PublicForm
 		foreach ($vals as $k => $v)
 		{
 			if ($k == 'post_type') continue;
-			if ( ! isset($fields[$k])) continue;
+			if (!isset($fields[$k]) || is_array($fields[$k]['fields'] ?? null)) continue;
 			if (isset($fields[$k]['public_form_allow_send_by_mail']) && $fields[$k]['public_form_allow_send_by_mail'] === false) continue;
 
 			$field = $fields[$k];

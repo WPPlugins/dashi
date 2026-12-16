@@ -343,14 +343,15 @@ class CustomFields
 		$object,
 		$value,
 		$is_label_hide = true,
-		$is_use_wp_uploader = true
+		$is_use_wp_uploader = true,
+		$is_public_form = false
 	)
 	{
 		// duplicateされたフィールドの順番制御用HTMLの準備
 		$duped_ctrl = self::addOrdrfield4dup($value);
 
 		// 複数フィールドを持っている場合
-		$output = self::addMultiFields($value, $object, $is_use_wp_uploader, $duped_ctrl);
+		$output = self::addMultiFields($value, $object, $is_use_wp_uploader, $duped_ctrl, $is_public_form);
 
 		// カスタムフィールドを作成
 		$key = $value['id'];
@@ -475,7 +476,7 @@ class CustomFields
 	 * @param  string $duped_ctrl
 	 * @return  string
 	 */
-	private static function addMultiFields($value, $object, $is_use_wp_uploader, $duped_ctrl)
+	private static function addMultiFields($value, $object, $is_use_wp_uploader, $duped_ctrl, $is_public_form)
 	{
 		$output = '';
 		if (isset($value['args']['fields']) && is_array($value['args']['fields']))
@@ -487,8 +488,8 @@ class CustomFields
 
 			foreach ($value['args']['fields'] as $key => $field)
 			{
-				// public form only
-				if (isset($field['public_form_only']) && $field['public_form_only'] == true) continue;
+				// 公開フォームと編集画面で、それぞれ非表示の子項目を除く。
+				if (!empty($field[$is_public_form ? 'private_form_only' : 'public_form_only'])) continue;
 
 				$required = '';
 				if (isset($field['attrs']['required']) && $field['attrs']['required'])
@@ -515,7 +516,8 @@ class CustomFields
 						'args' => $field
 					),
 					false,
-					$is_use_wp_uploader
+					$is_use_wp_uploader,
+					$is_public_form
 				);
 				$output.= '</div>';
 			}
