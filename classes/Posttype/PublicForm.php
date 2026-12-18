@@ -424,8 +424,9 @@ class PublicForm
             return '<p class="dashi_public_form_error">' . esc_html__('Invalid form request. Please reload the form.', 'dashi') . '</p>';
         }
         Session::remove('dashi_public_form_confirmed', $confirmationKey);
-        $vals = self::applyFilters($class, clone self::setValue($class, $form, 'POST'));
-        $errors = self::validate($class, $vals);
+        $filterErrors = [];
+        $vals = self::applyFilters($class, clone self::setValue($class, $form, 'POST'), $filterErrors);
+        $errors = self::validate($class, $vals, $filterErrors);
         if ($errors) return self::form($class, $form, $vals, $errors);
 
         $values = (array) $vals;
@@ -988,9 +989,10 @@ class PublicForm
 	 *
 	 * @param  String $class
 	 * @param  Object $vals
-	 * @return Array
+	 * @param  array $errors フィールドごとの入力エラー
+	 * @return object
 	 */
-	private static function applyFilters ($class, $vals)
+	private static function applyFilters ($class, $vals, array &$errors = [])
 	{
 		$fields = $class::getFlatCustomFields();
 		foreach ($vals as $k => $v)
@@ -998,16 +1000,50 @@ class PublicForm
 			if ($k == 'post_type') continue;
 			if ( ! isset($fields[$k]) || ! isset($fields[$k]['filters'])) continue;
 
-			// filters
-			foreach ($fields[$k]['filters'] as $filter)
+			$filters = array_map('strtolower', $fields[$k]['filters']);
+			if (in_array('int', $filters, true) && $v === null) {
+				$vals->$k = '';
+			}
+
+			foreach ($filters as $filter)
 			{
-				$filter = strtolower($filter);
+				if ($filter === 'int') {
+					$value = $vals->$k;
+					$integers = array_map([self::class, 'normalizeIntegerInput'], (array) $value);
+					if (in_array(null, $integers, true)) {
+						/* translators: %s: field label. */
+						$errors[$k][] = sprintf(__('%s must be an integer.', 'dashi'), $fields[$k]['label']);
+						break;
+					}
+					$vals->$k = is_array($value)
+						? array_filter($integers, static function ($item) {
+							return $item !== '';
+						})
+						: ($integers[0] ?? '');
+					continue;
+				}
 				$vals->$k = \Dashi\Core\Filter::$filter($vals->$k);
 			}
 		}
 
 		return $vals;
 	}
+
+    /** @return int|string|null 整数、空欄、または形式エラー */
+    private static function normalizeIntegerInput($value)
+    {
+        if (is_int($value)) return $value;
+        if (!is_string($value)) return null;
+
+        $value = preg_replace('/\A\s+|\s+\z/u', '', $value);
+        if ($value === '') return '';
+        if ($value === null || !preg_match('/\A[+-]?[0-9]+\z/', $value)) return null;
+
+        // 先頭がゼロの10進数も、値を丸めずに整数の範囲を確認する。
+        $decimal = preg_replace('/\A([+-]?)0+(?=[0-9])/', '$1', $value);
+        $integer = filter_var($decimal, FILTER_VALIDATE_INT);
+        return $integer === false ? null : $integer;
+    }
 
 	/**
 	 * validate
@@ -1016,10 +1052,10 @@ class PublicForm
 	 * @param  Object $vals
 	 * @return Array
 	 */
-	private static function validate ($class, $vals)
+	private static function validate ($class, $vals, array $filterErrors = [])
 	{
 		$fields = $class::getFlatCustomFields();
-		$errors = array();
+		$errors = $filterErrors;
 
         foreach ($fields as $field => $attrs) {
             if (($attrs['type'] ?? '') !== 'taxonomy' || !empty($attrs['private_form_only'])
@@ -1039,7 +1075,7 @@ class PublicForm
 			if ( ! $fields[$k]['attrs']['required']) continue;
 
 			// checkbox, multiple select
-			$tmp = is_array($v) ? $v : trim($v);
+			$tmp = is_array($v) ? $v : trim($v ?? '');
 				if ((is_array($tmp) && empty($tmp)) || ( ! is_array($tmp) && strlen($tmp) == 0))
 				{
 					/* translators: %s: required field label. */
@@ -1051,6 +1087,7 @@ class PublicForm
 		foreach ($vals as $k => $v)
 		{
 			if ($k == 'post_type') continue;
+			if (isset($filterErrors[$k])) continue;
 			if ( ! isset($fields[$k]) || ! isset($fields[$k]['validations'])) continue;
 
 			foreach ($fields[$k]['validations'] as $validator)
@@ -1744,7 +1781,7 @@ class PublicForm
                 ? add_query_arg(['dashi_attachment' => '1', 'path' => rawurlencode($upload['name'])], home_url('/'))
                 : self::uploadUrl() . $upload['name'];
         }
-        if (!Save::_updateCustomFields($post_id, $save_values, true)) {
+        if (!Save::_updateCustomFields($post_id, $save_values, true, true)) {
             return wp_delete_post($post_id, true) ? false : null;
         }
         $expectedMeta = ['_dashi_pubic_form_pending' => ['1']];

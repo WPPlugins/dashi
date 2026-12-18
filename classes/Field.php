@@ -229,7 +229,7 @@ class Field
         {
             if ($is_multilpe)
             {
-                $selected = in_array($key, $value) ? ' selected="selected" ' : '';
+                $selected = is_array($value) && in_array($key, $value) ? ' selected="selected" ' : '';
             }
             else
             {

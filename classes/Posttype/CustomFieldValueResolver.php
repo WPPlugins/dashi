@@ -92,7 +92,20 @@ class CustomFieldValueResolver
         }
         else
         {
-            $tmp = is_object($object) ? get_post_meta($object->ID, $meta_key, false) : '';
+            if ($object instanceof \stdClass && property_exists($object, $key))
+            {
+                $submitted = $object->{$key};
+                if (is_array($submitted)) {
+                    return $submitted;
+                }
+
+                // 公開フォームでは、未選択で送信された項目を null で保持する。
+                if ($submitted === null) {
+                    return [];
+                }
+            }
+
+            $tmp = isset($object->ID) ? get_post_meta($object->ID, $meta_key, false) : '';
         }
 
         return ! empty($tmp) ? $tmp : $default;

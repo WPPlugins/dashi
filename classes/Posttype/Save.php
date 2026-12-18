@@ -189,9 +189,10 @@ class Save
 	/**
 	 * update custom fields
 	 *
-	 * @return Void
+	 * @param bool $preserve_blank_integers 公開フォームで確定した空欄を保持する
+	 * @return bool|null
 	 */
-	public static function _updateCustomFields($post_id, $values, $verify = false)
+	public static function _updateCustomFields($post_id, $values, $verify = false, $preserve_blank_integers = false)
 	{
 		if (wp_is_post_revision($post_id)) return $verify ? false : null;
 		$post_type = get_post($post_id)->post_type;
@@ -277,7 +278,7 @@ class Save
 				self::aplyValidation($attrs, $val, $is_dupped, $label, $e);
 
 				// filters
-				$val = self::applyFilter($attrs, $val, $is_dupped);
+				$val = self::applyFilter($attrs, $val, $is_dupped, $preserve_blank_integers);
 
 				// add error - require
 				self::addError($attrs, $val, $e, $label);
@@ -467,26 +468,29 @@ class Save
 	 * @param  array $attrs
 	 * @param  mixed $val
 	 * @param  bool $is_dupped
+	 * @param  bool $preserve_blank_integers
 	 * @return mixed
 	 */
-	private static function applyFilter($attrs, $val, $is_dupped)
+	private static function applyFilter($attrs, $val, $is_dupped, $preserve_blank_integers)
 	{
 		if (isset($attrs['filters']) && $attrs['filters'])
 		{
 			foreach ($attrs['filters'] as $filter)
 			{
 				$filter = strtolower($filter);
+				$keep_blank = $preserve_blank_integers && $filter === 'int';
 
 				// duppedな値は配列なので、個別にfilter
 				if ($is_dupped && is_array($val))
 				{
 					foreach ($val as $k => $each)
 					{
+						if ($keep_blank && $each === '') continue;
 						$val[$k] = \Dashi\Core\Filter::$filter($each);
 					}
 				}
 				// 非array
-				else
+				elseif (!$keep_blank || $val !== '')
 				{
 					$val = \Dashi\Core\Filter::$filter($val);
 				}

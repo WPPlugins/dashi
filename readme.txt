@@ -3,7 +3,7 @@ Contributors: jidaikobo
 Donate link: http://www.jidaikobo.com/donate.html
 Tags: custom field, custom post type
 Tested up to: 7.2
-Stable tag: 3.6.1
+Stable tag: 3.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires PHP: 7.1
@@ -39,6 +39,9 @@ See the [developer documentation](https://github.com/jidaikobo-shibata/dashi/blo
 
 
 == Changelog ==
+
+= 3.6.2 =
+* Fix a PHP warning when opening public forms with array fields. Preserve selections, including an empty selection, when redisplaying the form.
 
 = 3.6.1 =
 * Fix public form submission failures when fields are grouped. Omit group headings from administrator notifications and their tab-separated data.

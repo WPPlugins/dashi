@@ -340,6 +340,11 @@ msgstr "Unicode正規化のための関数のない環境です。"
 msgid "%s is required"
 msgstr "「%s」は必須項目です"
 
+#. translators: %s: field label.
+#, php-format
+msgid "%s must be an integer."
+msgstr "「%s」は整数で入力してください。"
+
 msgid "%s is not a valid mail address format"
 msgstr "「%s」のメールアドレスの形式を確認してください"
 
